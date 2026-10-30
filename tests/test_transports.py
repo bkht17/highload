@@ -1,0 +1,132 @@
+"""Contract tests: the same scenarios run against the gRPC and the REST transport."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, nullcontext
+
+import grpc
+import httpx
+import pytest
+
+from leaderboard.clients.base import LeaderboardClient
+from leaderboard.clients.grpc_client import GrpcLeaderboardClient
+from leaderboard.clients.rest_client import RestLeaderboardClient
+from leaderboard.clients.retry import RetryPolicy
+from leaderboard.domain import (
+    IdempotencyConflictError,
+    InvalidRequestError,
+    PlayerNotRankedError,
+    TopPage,
+    Window,
+)
+from leaderboard.service import LeaderboardService
+from leaderboard.transport.grpc_server import LeaderboardServicer
+from leaderboard.transport.rest_app import create_app
+from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
+from tests.conftest import submission
+
+FAST_RETRIES = RetryPolicy(max_attempts=3, base_delay=0.001, max_delay=0.002)
+
+
+class SlowService(LeaderboardService):
+    """A service whose storage is too slow to answer within the budget."""
+
+    def __init__(self) -> None:  # no storage is needed, so the parent __init__ is skipped
+        self.calls = 0
+
+    async def top(self, game_id: str, window: Window, limit: int, offset: int) -> TopPage:
+        self.calls += 1
+        await asyncio.sleep(1)  # cancelled by the server budget long before it ends
+        return TopPage(period="never", entries=[])
+
+
+@asynccontextmanager
+async def open_grpc_client(
+    service: LeaderboardService, request_timeout: float
+) -> AsyncIterator[GrpcLeaderboardClient]:
+    server = grpc.aio.server()
+    servicer = LeaderboardServicer(service, request_timeout)
+    pb_grpc.add_LeaderboardServiceServicer_to_server(servicer, server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    await server.start()
+    client = GrpcLeaderboardClient(f"127.0.0.1:{port}", timeout=1.0, retry_policy=FAST_RETRIES)
+    yield client
+    await client.close()
+    await server.stop(None)
+
+
+@asynccontextmanager
+async def open_rest_client(
+    service: LeaderboardService, request_timeout: float
+) -> AsyncIterator[RestLeaderboardClient]:
+    app = create_app(lambda: nullcontext(service), request_timeout)
+    async with app.router.lifespan_context(app):
+        client = RestLeaderboardClient(
+            "http://test", retry_policy=FAST_RETRIES, transport=httpx.ASGITransport(app=app)
+        )
+        yield client
+        await client.close()
+
+
+CLIENT_FACTORIES = {"grpc": open_grpc_client, "rest": open_rest_client}
+
+
+@pytest.fixture(params=sorted(CLIENT_FACTORIES))
+async def client(
+    request: pytest.FixtureRequest, service: LeaderboardService
+) -> AsyncIterator[LeaderboardClient]:
+    async with CLIENT_FACTORIES[request.param](service, request_timeout=0.5) as opened:
+        yield opened
+
+
+async def test_submit_then_read_top_and_standing(client: LeaderboardClient) -> None:
+    await client.submit_score(submission(match_id="a", user_id=1, score=300))
+    await client.submit_score(submission(match_id="b", user_id=2, score=200))
+
+    page = await client.top("arena", Window.DAILY, limit=10, offset=0)
+    standing = await client.standing("arena", Window.DAILY, user_id=2, around=1)
+
+    assert [(entry.rank, entry.user_id, entry.score) for entry in page.entries] == [
+        (1, 1, 300),
+        (2, 2, 200),
+    ]
+    assert standing.player.rank == 2
+    assert [entry.user_id for entry in standing.neighbors] == [1]
+
+
+async def test_retried_submission_is_acknowledged_as_replay(client: LeaderboardClient) -> None:
+    first = await client.submit_score(submission(match_id="m-1"))
+    retry = await client.submit_score(submission(match_id="m-1"))
+
+    assert (first.replayed, retry.replayed) == (False, True)
+
+
+async def test_errors_map_to_the_same_domain_exceptions(client: LeaderboardClient) -> None:
+    await client.submit_score(submission(match_id="m-1", score=10))
+
+    with pytest.raises(IdempotencyConflictError):
+        await client.submit_score(submission(match_id="m-1", score=99))
+    with pytest.raises(PlayerNotRankedError):
+        await client.standing("arena", Window.DAILY, user_id=404, around=5)
+    with pytest.raises(InvalidRequestError):
+        await client.top("arena", Window.DAILY, limit=500, offset=0)
+
+
+async def test_grpc_server_enforces_its_budget_and_the_client_retries() -> None:
+    slow_service = SlowService()
+    async with open_grpc_client(slow_service, request_timeout=0.05) as client:
+        with pytest.raises(grpc.aio.AioRpcError) as raised:
+            await client.top("arena", Window.DAILY, limit=10, offset=0)
+
+    assert raised.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+    assert slow_service.calls == FAST_RETRIES.max_attempts
+
+
+async def test_rest_server_enforces_its_budget_and_the_client_retries() -> None:
+    slow_service = SlowService()
+    async with open_rest_client(slow_service, request_timeout=0.05) as client:
+        with pytest.raises(httpx.HTTPStatusError) as raised:
+            await client.top("arena", Window.DAILY, limit=10, offset=0)
+
+    assert raised.value.response.status_code == 504
+    assert slow_service.calls == FAST_RETRIES.max_attempts
