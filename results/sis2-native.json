@@ -1,0 +1,56 @@
+[
+  {
+    "scenario": "GetTop(100)",
+    "protocol": "gRPC (ghz, 1 HTTP/2 connection)",
+    "p50_ms": 24.31,
+    "p95_ms": 32.84,
+    "p99_ms": 48.04,
+    "throughput_rps": 1256.5,
+    "failed": 0
+  },
+  {
+    "scenario": "GetTop(100)",
+    "protocol": "REST (oha, HTTP/1.1 keep-alive)",
+    "p50_ms": 24.82,
+    "p95_ms": 33.66,
+    "p99_ms": 51.95,
+    "throughput_rps": 1224.2,
+    "failed": 0
+  },
+  {
+    "scenario": "GetStanding(\u00b15)",
+    "protocol": "gRPC (ghz, 1 HTTP/2 connection)",
+    "p50_ms": 10.17,
+    "p95_ms": 11.0,
+    "p99_ms": 19.41,
+    "throughput_rps": 3061.2,
+    "failed": 0
+  },
+  {
+    "scenario": "GetStanding(\u00b15)",
+    "protocol": "REST (oha, HTTP/1.1 keep-alive)",
+    "p50_ms": 9.72,
+    "p95_ms": 13.9,
+    "p99_ms": 21.18,
+    "throughput_rps": 3077.0,
+    "failed": 0
+  },
+  {
+    "scenario": "SubmitScore (replay)",
+    "protocol": "gRPC (ghz, 1 HTTP/2 connection)",
+    "p50_ms": 5.69,
+    "p95_ms": 9.03,
+    "p99_ms": 13.34,
+    "throughput_rps": 5107.8,
+    "failed": 0
+  },
+  {
+    "scenario": "SubmitScore (replay)",
+    "protocol": "REST (oha, HTTP/1.1 keep-alive)",
+    "p50_ms": 5.8,
+    "p95_ms": 10.71,
+    "p99_ms": 22.16,
+    "throughput_rps": 4725.7,
+    "failed": 0
+  }
+]

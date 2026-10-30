@@ -1,0 +1,358 @@
+"""Measures latency and payload size of the gRPC API against the REST/JSON baseline.
+
+Both servers must already be running against the same Redis (see README, "Benchmark").
+The script seeds one leaderboard, then sends identical scenarios through GrpcLeaderboardClient
+and RestLeaderboardClient, so only the protocol differs between the two series.
+"""
+
+import argparse
+import asyncio
+import json
+import platform
+import random
+import statistics
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
+
+import grpc
+import httpx
+
+from leaderboard.clients.base import LeaderboardClient
+from leaderboard.clients.grpc_client import GrpcLeaderboardClient
+from leaderboard.clients.rest_client import RestLeaderboardClient
+from leaderboard.config import Settings
+from leaderboard.domain import ScoreSubmission, Window
+from leaderboard.transport.grpc_mapping import WINDOW_TO_PROTO, submission_to_proto
+from leaderboard.transport.rest_schemas import SubmitScoreBody
+from leaderboard.v1 import leaderboard_pb2 as pb
+from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
+from leaderboard.wiring import build_service, connect_redis
+
+SEED_BATCH_SIZE = 1_000
+MAX_SEED_SCORE = 100_000
+PROTOCOL_LABELS = {"grpc": "gRPC (HTTP/2, protobuf)", "rest": "REST (HTTP/1.1, JSON)"}
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkConfig:
+    grpc_target: str
+    rest_url: str
+    redis_url: str
+    game_id: str
+    players: int
+    requests: int
+    concurrency: int
+    warmup: int
+    output_dir: Path
+
+
+@dataclass(frozen=True, slots=True)
+class LatencyStats:
+    scenario: str
+    protocol: str
+    requests: int
+    p50_ms: float
+    p95_ms: float
+    p99_ms: float
+    mean_ms: float
+    throughput_rps: float
+
+    @classmethod
+    def from_samples(
+        cls, scenario: str, protocol: str, samples: list[float], elapsed: float
+    ) -> "LatencyStats":
+        cut_points = statistics.quantiles(samples, n=100, method="inclusive")
+        return cls(
+            scenario=scenario,
+            protocol=protocol,
+            requests=len(samples),
+            p50_ms=round(cut_points[49] * 1000, 2),
+            p95_ms=round(cut_points[94] * 1000, 2),
+            p99_ms=round(cut_points[98] * 1000, 2),
+            mean_ms=round(statistics.fmean(samples) * 1000, 2),
+            throughput_rps=round(len(samples) / elapsed, 1),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class PayloadSize:
+    message: str
+    protobuf_bytes: int
+    json_bytes: int
+
+    @property
+    def json_to_protobuf_ratio(self) -> float:
+        return round(self.json_bytes / self.protobuf_bytes, 2)
+
+
+class LoadRunner:
+    """Sends `requests` calls with at most `concurrency` of them in flight at once."""
+
+    def __init__(self, concurrency: int) -> None:
+        self._concurrency = concurrency
+
+    async def measure(
+        self, requests: int, send: Callable[[int], Awaitable[object]]
+    ) -> tuple[list[float], float]:
+        slots = asyncio.Semaphore(self._concurrency)
+        samples: list[float] = []
+        started = time.perf_counter()
+        await asyncio.gather(
+            *(self._timed_call(slots, samples, send, index) for index in range(requests))
+        )
+        return samples, time.perf_counter() - started
+
+    @staticmethod
+    async def _timed_call(
+        slots: asyncio.Semaphore,
+        samples: list[float],
+        send: Callable[[int], Awaitable[object]],
+        index: int,
+    ) -> None:
+        async with slots:
+            started = time.perf_counter()
+            await send(index)
+            samples.append(time.perf_counter() - started)
+
+
+class Scenarios:
+    """The three calls the leaderboard serves, parameterised by request index."""
+
+    def __init__(self, game_id: str, players: int, run_id: str) -> None:
+        self._game_id = game_id
+        self._players = players
+        self._run_id = run_id
+        self._rng = random.Random(7)
+
+    def all(self) -> dict[str, Callable[[LeaderboardClient, str, int], Awaitable[object]]]:
+        return {
+            "SubmitScore": self.submit,
+            "GetTop(100)": self.top,
+            "GetStanding(±5)": self.standing,
+        }
+
+    def submit(self, client: LeaderboardClient, protocol: str, index: int) -> Awaitable[object]:
+        return client.submit_score(
+            ScoreSubmission(
+                game_id=self._game_id,
+                match_id=f"bench-{self._run_id}-{protocol}-{index}",
+                user_id=self._player(index),
+                score=self._rng.randint(0, MAX_SEED_SCORE),
+                played_at=datetime.now(UTC),
+            )
+        )
+
+    def top(self, client: LeaderboardClient, protocol: str, index: int) -> Awaitable[object]:
+        return client.top(self._game_id, Window.DAILY, limit=100, offset=0)
+
+    def standing(self, client: LeaderboardClient, protocol: str, index: int) -> Awaitable[object]:
+        return client.standing(self._game_id, Window.DAILY, self._player(index), around=5)
+
+    def _player(self, index: int) -> int:
+        return index % self._players + 1
+
+
+class PayloadProbe:
+    """Sends one request of each kind and counts the bytes of the message bodies."""
+
+    def __init__(self, config: BenchmarkConfig) -> None:
+        self._config = config
+
+    async def measure(self) -> list[PayloadSize]:
+        submission = ScoreSubmission(
+            game_id=self._config.game_id,
+            match_id=f"probe-{int(time.time())}",
+            user_id=1,
+            score=4820,
+            played_at=datetime.now(UTC),
+        )
+        grpc_sizes = await self._protobuf_sizes(submission)
+        json_sizes = await self._json_sizes(submission)
+        return [
+            PayloadSize(message, grpc_sizes[message], json_sizes[message]) for message in grpc_sizes
+        ]
+
+    async def _protobuf_sizes(self, submission: ScoreSubmission) -> dict[str, int]:
+        game_id, daily = self._config.game_id, WINDOW_TO_PROTO[Window.DAILY]
+        async with grpc.aio.insecure_channel(self._config.grpc_target) as channel:
+            stub = pb_grpc.LeaderboardServiceStub(channel)
+            submit_request = submission_to_proto(submission)
+            top = await stub.GetTop(pb.GetTopRequest(game_id=game_id, window=daily, limit=100))
+            standing = await stub.GetPlayerStanding(
+                pb.GetPlayerStandingRequest(game_id=game_id, window=daily, user_id=1, around=5)
+            )
+        return {
+            "SubmitScore request": submit_request.ByteSize(),
+            "GetTop(100) response": top.ByteSize(),
+            "GetStanding(±5) response": standing.ByteSize(),
+        }
+
+    async def _json_sizes(self, submission: ScoreSubmission) -> dict[str, int]:
+        game_id = self._config.game_id
+        body = SubmitScoreBody(
+            user_id=submission.user_id, score=submission.score, played_at=submission.played_at
+        )
+        async with httpx.AsyncClient(base_url=self._config.rest_url) as http:
+            top = await http.get(f"/v1/games/{game_id}/leaderboards/daily", params={"limit": 100})
+            standing = await http.get(
+                f"/v1/games/{game_id}/leaderboards/daily/players/1", params={"around": 5}
+            )
+        return {
+            "SubmitScore request": len(body.model_dump_json()),
+            "GetTop(100) response": len(top.content),
+            "GetStanding(±5) response": len(standing.content),
+        }
+
+
+class Benchmark:
+    def __init__(self, config: BenchmarkConfig) -> None:
+        self._config = config
+        self._runner = LoadRunner(config.concurrency)
+        self._scenarios = Scenarios(config.game_id, config.players, run_id=str(int(time.time())))
+
+    async def run(self) -> tuple[list[LatencyStats], list[PayloadSize]]:
+        await self._seed()
+        clients: dict[str, LeaderboardClient] = {
+            "grpc": GrpcLeaderboardClient(self._config.grpc_target),
+            "rest": RestLeaderboardClient(self._config.rest_url),
+        }
+        latencies = []
+        try:
+            for scenario_name, scenario in self._scenarios.all().items():
+                for protocol, client in clients.items():
+                    latencies.append(await self._measure(scenario_name, scenario, protocol, client))
+        finally:
+            for client in clients.values():
+                await client.close()
+        payloads = await PayloadProbe(self._config).measure()
+        return latencies, payloads
+
+    async def _measure(
+        self,
+        scenario_name: str,
+        scenario: Callable[[LeaderboardClient, str, int], Awaitable[object]],
+        protocol: str,
+        client: LeaderboardClient,
+    ) -> LatencyStats:
+        await self._runner.measure(self._config.warmup, partial(scenario, client, f"{protocol}-w"))
+        samples, elapsed = await self._runner.measure(
+            self._config.requests, partial(scenario, client, protocol)
+        )
+        stats = LatencyStats.from_samples(
+            scenario_name, PROTOCOL_LABELS[protocol], samples, elapsed
+        )
+        print(f"{scenario_name:<18} {protocol:<24} p50={stats.p50_ms}ms p99={stats.p99_ms}ms")
+        return stats
+
+    async def _seed(self) -> None:
+        """Fills today's leaderboard through the real service, so data looks like production."""
+        redis = connect_redis(Settings(redis_url=self._config.redis_url, redis_timeout=5.0))
+        service = build_service(redis, Settings())
+        rng = random.Random(42)
+        now = datetime.now(UTC)
+        try:
+            for first in range(0, self._config.players, SEED_BATCH_SIZE):
+                last = min(first + SEED_BATCH_SIZE, self._config.players)
+                await asyncio.gather(
+                    *(
+                        service.submit_score(
+                            ScoreSubmission(
+                                game_id=self._config.game_id,
+                                match_id=f"seed-{user_id}",
+                                user_id=user_id,
+                                score=rng.randint(0, MAX_SEED_SCORE),
+                                played_at=now,
+                            )
+                        )
+                        for user_id in range(first + 1, last + 1)
+                    )
+                )
+        finally:
+            await redis.aclose()
+
+
+class ReportWriter:
+    def __init__(self, config: BenchmarkConfig) -> None:
+        self._config = config
+
+    def write(self, latencies: list[LatencyStats], payloads: list[PayloadSize]) -> Path:
+        self._config.output_dir.mkdir(parents=True, exist_ok=True)
+        environment = {
+            "date": datetime.now(UTC).isoformat(timespec="seconds"),
+            "python": platform.python_version(),
+            "machine": f"{platform.system()} {platform.machine()}",
+            "players": self._config.players,
+            "requests_per_series": self._config.requests,
+            "concurrency": self._config.concurrency,
+            "warmup": self._config.warmup,
+        }
+        raw = {
+            "environment": environment,
+            "latency": [asdict(stats) for stats in latencies],
+            "payload": [asdict(size) for size in payloads],
+        }
+        (self._config.output_dir / "sis2-benchmark.json").write_text(json.dumps(raw, indent=2))
+        report = self._config.output_dir / "sis2-benchmark.md"
+        report.write_text(self._markdown(environment, latencies, payloads))
+        return report
+
+    @staticmethod
+    def _markdown(
+        environment: dict[str, object], latencies: list[LatencyStats], payloads: list[PayloadSize]
+    ) -> str:
+        lines = ["# SIS #2 benchmark: gRPC vs REST/JSON", ""]
+        lines += [f"- **{key}**: {value}" for key, value in environment.items()]
+        lines += [
+            "",
+            "## Latency (client-side, ms)",
+            "",
+            "| Scenario | Protocol | p50 | p95 | p99 | mean | throughput, req/s |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        lines += [
+            f"| {s.scenario} | {s.protocol} | {s.p50_ms} | {s.p95_ms} | {s.p99_ms} "
+            f"| {s.mean_ms} | {s.throughput_rps} |"
+            for s in latencies
+        ]
+        lines += [
+            "",
+            "## Payload size (message body, bytes)",
+            "",
+            "| Message | Protobuf | JSON | JSON / Protobuf |",
+            "|---|---|---|---|",
+        ]
+        lines += [
+            f"| {p.message} | {p.protobuf_bytes} | {p.json_bytes} | {p.json_to_protobuf_ratio}x |"
+            for p in payloads
+        ]
+        return "\n".join(lines) + "\n"
+
+
+def parse_config() -> BenchmarkConfig:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--grpc-target", default="localhost:50051")
+    parser.add_argument("--rest-url", default="http://localhost:8000")
+    parser.add_argument("--redis-url", default="redis://localhost:6380/0")
+    parser.add_argument("--game-id", default="bench")
+    parser.add_argument("--players", type=int, default=50_000)
+    parser.add_argument("--requests", type=int, default=5_000)
+    parser.add_argument("--concurrency", type=int, default=32)
+    parser.add_argument("--warmup", type=int, default=500)
+    parser.add_argument("--output-dir", type=Path, default=Path("results"))
+    args = parser.parse_args()
+    return BenchmarkConfig(**vars(args))
+
+
+async def main() -> None:
+    config = parse_config()
+    latencies, payloads = await Benchmark(config).run()
+    report = ReportWriter(config).write(latencies, payloads)
+    print(f"report written to {report}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

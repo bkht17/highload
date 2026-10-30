@@ -1,0 +1,90 @@
+{
+  "environment": {
+    "date": "2026-10-30T06:50:37+00:00",
+    "python": "3.14.6",
+    "machine": "Darwin arm64",
+    "players": 50000,
+    "requests_per_series": 5000,
+    "concurrency": 32,
+    "warmup": 500
+  },
+  "latency": [
+    {
+      "scenario": "SubmitScore",
+      "protocol": "gRPC (HTTP/2, protobuf)",
+      "requests": 5000,
+      "p50_ms": 11.18,
+      "p95_ms": 15.22,
+      "p99_ms": 25.93,
+      "mean_ms": 11.81,
+      "throughput_rps": 2687.1
+    },
+    {
+      "scenario": "SubmitScore",
+      "protocol": "REST (HTTP/1.1, JSON)",
+      "requests": 5000,
+      "p50_ms": 38.68,
+      "p95_ms": 173.2,
+      "p99_ms": 286.66,
+      "mean_ms": 57.81,
+      "throughput_rps": 538.5
+    },
+    {
+      "scenario": "GetTop(100)",
+      "protocol": "gRPC (HTTP/2, protobuf)",
+      "requests": 5000,
+      "p50_ms": 24.89,
+      "p95_ms": 38.62,
+      "p99_ms": 47.91,
+      "mean_ms": 26.93,
+      "throughput_rps": 1180.1
+    },
+    {
+      "scenario": "GetTop(100)",
+      "protocol": "REST (HTTP/1.1, JSON)",
+      "requests": 5000,
+      "p50_ms": 31.88,
+      "p95_ms": 128.71,
+      "p99_ms": 208.06,
+      "mean_ms": 45.93,
+      "throughput_rps": 677.2
+    },
+    {
+      "scenario": "GetStanding(\u00b15)",
+      "protocol": "gRPC (HTTP/2, protobuf)",
+      "requests": 5000,
+      "p50_ms": 10.01,
+      "p95_ms": 12.52,
+      "p99_ms": 20.58,
+      "mean_ms": 10.35,
+      "throughput_rps": 3058.9
+    },
+    {
+      "scenario": "GetStanding(\u00b15)",
+      "protocol": "REST (HTTP/1.1, JSON)",
+      "requests": 5000,
+      "p50_ms": 30.53,
+      "p95_ms": 127.51,
+      "p99_ms": 199.38,
+      "mean_ms": 44.69,
+      "throughput_rps": 694.1
+    }
+  ],
+  "payload": [
+    {
+      "message": "SubmitScore request",
+      "protobuf_bytes": 44,
+      "json_bytes": 68
+    },
+    {
+      "message": "GetTop(100) response",
+      "protobuf_bytes": 1174,
+      "json_bytes": 4193
+    },
+    {
+      "message": "GetStanding(\u00b15) response",
+      "protobuf_bytes": 150,
+      "json_bytes": 523
+    }
+  ]
+}
