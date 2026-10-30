@@ -1,0 +1,161 @@
+"""REST/JSON baseline over HTTP/1.1, built on the same LeaderboardService as the gRPC server.
+
+It exists to measure gRPC against: same logic, same storage, only the protocol differs.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import UTC
+from typing import Annotated
+
+import uvicorn
+from fastapi import APIRouter, Depends, FastAPI, Header, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
+
+from leaderboard.config import Settings
+from leaderboard.domain import (
+    IdempotencyConflictError,
+    InvalidRequestError,
+    LeaderboardError,
+    PlayerNotRankedError,
+    ScoreSubmission,
+    Window,
+)
+from leaderboard.service import LeaderboardService
+from leaderboard.transport.rest_schemas import (
+    StandingReply,
+    SubmitScoreBody,
+    SubmitScoreReply,
+    TopReply,
+)
+from leaderboard.wiring import open_service
+
+type ServiceProvider = Callable[[], AbstractAsyncContextManager[LeaderboardService]]
+
+STATUS_BY_ERROR: dict[type[LeaderboardError], int] = {
+    InvalidRequestError: status.HTTP_400_BAD_REQUEST,
+    IdempotencyConflictError: status.HTTP_409_CONFLICT,
+    PlayerNotRankedError: status.HTTP_404_NOT_FOUND,
+}
+
+router = APIRouter(prefix="/v1/games/{game_id}")
+
+
+def get_service(request: Request) -> LeaderboardService:
+    return request.app.state.service
+
+
+async def within_budget[T](request: Request, operation: Awaitable[T]) -> T:
+    """Server-side timeout: a request never holds a worker longer than the configured budget."""
+    async with asyncio.timeout(request.app.state.request_timeout):
+        return await operation
+
+
+@router.post("/scores", status_code=status.HTTP_202_ACCEPTED)
+async def submit_score(
+    game_id: str,
+    body: SubmitScoreBody,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    request: Request,
+    service: Annotated[LeaderboardService, Depends(get_service)],
+) -> SubmitScoreReply:
+    """The Idempotency-Key header carries the match_id, exactly like match_id in gRPC."""
+    submission = ScoreSubmission(
+        game_id=game_id,
+        match_id=idempotency_key,
+        user_id=body.user_id,
+        score=body.score,
+        played_at=body.played_at.astimezone(UTC),
+    )
+    result = await within_budget(request, service.submit_score(submission))
+    return SubmitScoreReply(replayed=result.replayed)
+
+
+@router.get("/leaderboards/{window}")
+async def get_top(
+    game_id: str,
+    window: Window,
+    request: Request,
+    service: Annotated[LeaderboardService, Depends(get_service)],
+    limit: int = 100,
+    offset: int = 0,
+) -> TopReply:
+    page = await within_budget(request, service.top(game_id, window, limit, offset))
+    return TopReply.from_domain(page)
+
+
+@router.get("/leaderboards/{window}/players/{user_id}")
+async def get_player_standing(
+    game_id: str,
+    window: Window,
+    user_id: int,
+    request: Request,
+    service: Annotated[LeaderboardService, Depends(get_service)],
+    around: int = 5,
+) -> StandingReply:
+    standing = await within_budget(request, service.standing(game_id, window, user_id, around))
+    return StandingReply.from_domain(standing)
+
+
+async def handle_domain_error(_: Request, error: Exception) -> JSONResponse:
+    code = STATUS_BY_ERROR.get(type(error), status.HTTP_400_BAD_REQUEST)
+    return JSONResponse(status_code=code, content={"detail": str(error)})
+
+
+async def handle_validation_error(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(status_code=status.HTTP_400_BAD_REQUEST, content={"detail": str(error)})
+
+
+async def handle_timeout(_: Request, __: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_504_GATEWAY_TIMEOUT, content={"detail": "request budget exhausted"}
+    )
+
+
+async def handle_storage_error(_: Request, __: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "storage is temporarily unavailable"},
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with app.state.service_provider() as service:
+        app.state.service = service
+        yield
+
+
+def create_app(service_provider: ServiceProvider, request_timeout: float) -> FastAPI:
+    app = FastAPI(title="Leaderboard REST baseline", lifespan=lifespan)
+    app.state.service_provider = service_provider
+    app.state.request_timeout = request_timeout
+    app.include_router(router)
+    app.add_exception_handler(LeaderboardError, handle_domain_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(TimeoutError, handle_timeout)
+    app.add_exception_handler(RedisError, handle_storage_error)
+    return app
+
+
+def create_app_from_env() -> FastAPI:
+    settings = Settings.from_env()
+    return create_app(lambda: open_service(settings), settings.request_timeout)
+
+
+def main() -> None:
+    settings = Settings.from_env()
+    uvicorn.run(
+        "leaderboard.transport.rest_app:create_app_from_env",
+        factory=True,
+        host="0.0.0.0",
+        port=settings.http_port,
+        log_level="warning",
+    )
+
+
+if __name__ == "__main__":
+    main()
