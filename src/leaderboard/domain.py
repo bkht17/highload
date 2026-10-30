@@ -1,0 +1,72 @@
+"""Domain types shared by the service core and both transports.
+
+Nothing here knows about Redis, gRPC or HTTP, so the same objects are reused everywhere.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+
+
+class Window(StrEnum):
+    """Time window a leaderboard is computed over."""
+
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    ALL_TIME = "alltime"
+
+
+@dataclass(frozen=True, slots=True)
+class ScoreSubmission:
+    """Result of one finished match, sent by a trusted game server."""
+
+    game_id: str
+    match_id: str
+    user_id: int
+    score: int
+    played_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class SubmitResult:
+    """Outcome of a submission: `replayed` is True when the match was already processed."""
+
+    replayed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RankedEntry:
+    """One row of a leaderboard. `rank` starts at 1."""
+
+    rank: int
+    user_id: int
+    score: int
+
+
+@dataclass(frozen=True, slots=True)
+class TopPage:
+    period: str
+    entries: list[RankedEntry]
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerStanding:
+    period: str
+    player: RankedEntry
+    neighbors: list[RankedEntry]
+
+
+class LeaderboardError(Exception):
+    """Base class for errors the transports translate into status codes."""
+
+
+class InvalidRequestError(LeaderboardError):
+    """The request breaks a documented limit (bad score, page too deep, ...)."""
+
+
+class IdempotencyConflictError(LeaderboardError):
+    """The same match_id was already used with a different payload."""
+
+
+class PlayerNotRankedError(LeaderboardError):
+    """The player has no score in the requested window and period."""

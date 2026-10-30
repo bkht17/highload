@@ -1,0 +1,129 @@
+from datetime import timedelta
+
+import pytest
+
+from leaderboard.domain import (
+    IdempotencyConflictError,
+    InvalidRequestError,
+    PlayerNotRankedError,
+    Window,
+)
+from leaderboard.service import LeaderboardService
+from tests.conftest import NOW, submission
+
+
+async def test_submitted_score_appears_in_every_window(service: LeaderboardService) -> None:
+    await service.submit_score(submission(user_id=7, score=4820))
+
+    for window in Window:
+        page = await service.top("arena", window, limit=10, offset=0)
+        assert [(entry.rank, entry.user_id, entry.score) for entry in page.entries] == [
+            (1, 7, 4820)
+        ]
+
+
+async def test_leaderboard_keeps_the_best_score_not_the_last_one(
+    service: LeaderboardService,
+) -> None:
+    await service.submit_score(submission(match_id="m-1", score=500))
+    await service.submit_score(submission(match_id="m-2", score=300))
+
+    page = await service.top("arena", Window.ALL_TIME, limit=10, offset=0)
+    assert page.entries[0].score == 500
+
+
+async def test_retry_with_the_same_match_id_is_a_replay(service: LeaderboardService) -> None:
+    first = await service.submit_score(submission(match_id="m-1", score=500))
+    retry = await service.submit_score(submission(match_id="m-1", score=500))
+
+    assert first.replayed is False
+    assert retry.replayed is True
+
+
+async def test_same_match_id_with_another_payload_is_a_conflict(
+    service: LeaderboardService,
+) -> None:
+    await service.submit_score(submission(match_id="m-1", score=500))
+
+    with pytest.raises(IdempotencyConflictError):
+        await service.submit_score(submission(match_id="m-1", score=900))
+
+
+async def test_equal_scores_are_ordered_by_who_reached_them_first(
+    service: LeaderboardService,
+) -> None:
+    await service.submit_score(
+        submission(match_id="late", user_id=2, score=100, played_at=NOW - timedelta(hours=1))
+    )
+    await service.submit_score(
+        submission(match_id="early", user_id=3, score=100, played_at=NOW - timedelta(hours=2))
+    )
+
+    page = await service.top("arena", Window.DAILY, limit=10, offset=0)
+    assert [entry.user_id for entry in page.entries] == [3, 2]
+
+
+async def test_yesterdays_match_counts_for_the_week_but_not_for_today(
+    service: LeaderboardService,
+) -> None:
+    await service.submit_score(submission(played_at=NOW - timedelta(days=1)))
+
+    daily = await service.top("arena", Window.DAILY, limit=10, offset=0)
+    weekly = await service.top("arena", Window.WEEKLY, limit=10, offset=0)
+    assert daily.entries == []
+    assert len(weekly.entries) == 1
+
+
+async def test_standing_returns_rank_and_neighbours(service: LeaderboardService) -> None:
+    for user_id in range(1, 21):
+        await service.submit_score(
+            submission(match_id=f"m-{user_id}", user_id=user_id, score=user_id * 10)
+        )
+
+    standing = await service.standing("arena", Window.ALL_TIME, user_id=10, around=2)
+
+    assert (standing.player.rank, standing.player.score) == (11, 100)
+    assert [entry.user_id for entry in standing.neighbors] == [12, 11, 9, 8]
+    assert [entry.rank for entry in standing.neighbors] == [9, 10, 12, 13]
+
+
+async def test_standing_of_the_leader_has_no_one_above(service: LeaderboardService) -> None:
+    await service.submit_score(submission(match_id="a", user_id=1, score=10))
+    await service.submit_score(submission(match_id="b", user_id=2, score=20))
+
+    standing = await service.standing("arena", Window.ALL_TIME, user_id=2, around=5)
+
+    assert standing.player.rank == 1
+    assert [entry.user_id for entry in standing.neighbors] == [1]
+
+
+async def test_standing_of_an_unknown_player_is_not_found(service: LeaderboardService) -> None:
+    with pytest.raises(PlayerNotRankedError):
+        await service.standing("arena", Window.DAILY, user_id=404, around=5)
+
+
+@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (101, 0), (100, 901), (10, -1)])
+async def test_page_limits_are_enforced(
+    service: LeaderboardService, limit: int, offset: int
+) -> None:
+    with pytest.raises(InvalidRequestError):
+        await service.top("arena", Window.DAILY, limit=limit, offset=offset)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"match_id": ""},
+        {"match_id": "has space"},
+        {"game_id": "a" * 65},
+        {"user_id": 0},
+        {"score": -5},
+        {"played_at": NOW + timedelta(hours=1)},
+        {"played_at": NOW.replace(tzinfo=None)},
+    ],
+)
+async def test_invalid_submissions_are_rejected(
+    service: LeaderboardService, changes: dict[str, object]
+) -> None:
+    with pytest.raises(InvalidRequestError):
+        await service.submit_score(submission(**changes))
