@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package leaderboard.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Game leaderboard API (SIS #1 design, SIS #2 implementation).
+// Writes come only from trusted game servers; reads come from players.
+service LeaderboardService {
+  // Records the result of a finished match. Idempotent by match_id:
+  // a retry with the same match_id and payload is acknowledged without a second write.
+  rpc SubmitScore(SubmitScoreRequest) returns (SubmitScoreResponse);
+
+  // Returns one page of the leaderboard, best players first.
+  rpc GetTop(GetTopRequest) returns (GetTopResponse);
+
+  // Returns the player's rank and the players right above and below them.
+  rpc GetPlayerStanding(GetPlayerStandingRequest) returns (GetPlayerStandingResponse);
+}
+
+enum Window {
+  WINDOW_UNSPECIFIED = 0;
+  WINDOW_DAILY = 1;
+  WINDOW_WEEKLY = 2;
+  WINDOW_ALL_TIME = 3;
+}
+
+message SubmitScoreRequest {
+  string game_id = 1;
+  string match_id = 2;
+  int64 user_id = 3;
+  int64 score = 4;
+  google.protobuf.Timestamp played_at = 5;
+}
+
+message SubmitScoreResponse {
+  // True when this match_id was already processed and nothing was written again.
+  bool replayed = 1;
+}
+
+message GetTopRequest {
+  string game_id = 1;
+  Window window = 2;
+  uint32 limit = 3;
+  uint32 offset = 4;
+}
+
+message LeaderboardEntry {
+  uint64 rank = 1;
+  int64 user_id = 2;
+  int64 score = 3;
+}
+
+message GetTopResponse {
+  string period = 1;
+  repeated LeaderboardEntry entries = 2;
+}
+
+message GetPlayerStandingRequest {
+  string game_id = 1;
+  Window window = 2;
+  int64 user_id = 3;
+  uint32 around = 4;
+}
+
+message GetPlayerStandingResponse {
+  string period = 1;
+  LeaderboardEntry player = 2;
+  repeated LeaderboardEntry neighbors = 3;
+}
