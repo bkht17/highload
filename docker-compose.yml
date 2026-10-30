@@ -1,0 +1,29 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports: ["6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 15
+
+  grpc:
+    build: .
+    command: ["leaderboard-grpc"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports: ["50051:50051"]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  rest:
+    build: .
+    command: ["leaderboard-rest"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    depends_on:
+      redis:
+        condition: service_healthy
