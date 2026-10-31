@@ -1,6 +1,6 @@
 {
   "environment": {
-    "date": "2026-10-30T06:50:37+00:00",
+    "date": "2026-10-31T03:40:43+00:00",
     "python": "3.14.6",
     "machine": "Darwin arm64",
     "players": 50000,
@@ -13,68 +13,74 @@
       "scenario": "SubmitScore",
       "protocol": "gRPC (HTTP/2, protobuf)",
       "requests": 5000,
-      "p50_ms": 11.18,
-      "p95_ms": 15.22,
-      "p99_ms": 25.93,
-      "mean_ms": 11.81,
-      "throughput_rps": 2687.1
+      "p50_ms": 6.08,
+      "p95_ms": 6.72,
+      "p99_ms": 8.25,
+      "mean_ms": 6.11,
+      "throughput_rps": 5164.7,
+      "failed": 0
     },
     {
       "scenario": "SubmitScore",
       "protocol": "REST (HTTP/1.1, JSON)",
       "requests": 5000,
-      "p50_ms": 38.68,
-      "p95_ms": 173.2,
-      "p99_ms": 286.66,
-      "mean_ms": 57.81,
-      "throughput_rps": 538.5
+      "p50_ms": 39.59,
+      "p95_ms": 187.27,
+      "p99_ms": 311.63,
+      "mean_ms": 59.86,
+      "throughput_rps": 519.7,
+      "failed": 0
     },
     {
       "scenario": "GetTop(100)",
       "protocol": "gRPC (HTTP/2, protobuf)",
       "requests": 5000,
-      "p50_ms": 24.89,
-      "p95_ms": 38.62,
-      "p99_ms": 47.91,
-      "mean_ms": 26.93,
-      "throughput_rps": 1180.1
+      "p50_ms": 24.81,
+      "p95_ms": 30.33,
+      "p99_ms": 47.26,
+      "mean_ms": 25.74,
+      "throughput_rps": 1230.9,
+      "failed": 0
     },
     {
       "scenario": "GetTop(100)",
       "protocol": "REST (HTTP/1.1, JSON)",
       "requests": 5000,
-      "p50_ms": 31.88,
-      "p95_ms": 128.71,
-      "p99_ms": 208.06,
-      "mean_ms": 45.93,
-      "throughput_rps": 677.2
+      "p50_ms": 38.2,
+      "p95_ms": 170.87,
+      "p99_ms": 265.62,
+      "mean_ms": 56.86,
+      "throughput_rps": 546.5,
+      "failed": 0
     },
     {
       "scenario": "GetStanding(\u00b15)",
       "protocol": "gRPC (HTTP/2, protobuf)",
       "requests": 5000,
-      "p50_ms": 10.01,
-      "p95_ms": 12.52,
-      "p99_ms": 20.58,
-      "mean_ms": 10.35,
-      "throughput_rps": 3058.9
+      "p50_ms": 9.73,
+      "p95_ms": 10.65,
+      "p99_ms": 17.21,
+      "mean_ms": 9.95,
+      "throughput_rps": 3186.8,
+      "failed": 0
     },
     {
       "scenario": "GetStanding(\u00b15)",
       "protocol": "REST (HTTP/1.1, JSON)",
       "requests": 5000,
-      "p50_ms": 30.53,
-      "p95_ms": 127.51,
-      "p99_ms": 199.38,
-      "mean_ms": 44.69,
-      "throughput_rps": 694.1
+      "p50_ms": 28.46,
+      "p95_ms": 120.89,
+      "p99_ms": 183.84,
+      "mean_ms": 41.78,
+      "throughput_rps": 742.1,
+      "failed": 0
     }
   ],
   "payload": [
     {
       "message": "SubmitScore request",
       "protobuf_bytes": 44,
-      "json_bytes": 68
+      "json_bytes": 98
     },
     {
       "message": "GetTop(100) response",
