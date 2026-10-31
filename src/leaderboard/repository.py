@@ -1,6 +1,7 @@
 """Redis storage for leaderboards: one sorted set (ZSET) per game, window and period.
 
 Every ZSET command used here is O(log N), which is why ranking does not need a SQL COUNT(*).
+Writes go through IdempotentScoreWriter, which updates these keys together with the match_id.
 """
 
 from typing import NamedTuple
@@ -29,20 +30,6 @@ class LeaderboardRepository:
     @staticmethod
     def key(game_id: str, period: Period) -> str:
         return f"lb:{game_id}:{period.window.value}:{period.label}"
-
-    async def save_best(self, game_id: str, user_id: int, scores: list[tuple[Period, int]]) -> None:
-        """Writes the score into every window in one round trip.
-
-        ZADD GT only replaces a member's score with a greater one, so repeating the same
-        event (a retry, a duplicate delivery) changes nothing: the write is idempotent.
-        """
-        pipeline = self._redis.pipeline(transaction=False)
-        for period, composite in scores:
-            key = self.key(game_id, period)
-            pipeline.zadd(key, {str(user_id): composite}, gt=True)
-            if period.key_ttl is not None:
-                pipeline.expire(key, period.key_ttl, nx=True)
-        await pipeline.execute()
 
     async def page(
         self, game_id: str, period: Period, offset: int, limit: int

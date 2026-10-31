@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from redis.asyncio import BlockingConnectionPool, Redis
 
 from leaderboard.config import Settings
-from leaderboard.idempotency import IdempotencyStore
+from leaderboard.idempotency import IdempotentScoreWriter
 from leaderboard.periods import PeriodResolver
 from leaderboard.ranking import TieBreakEncoder
 from leaderboard.repository import LeaderboardRepository
@@ -21,7 +21,7 @@ def build_service(
 ) -> LeaderboardService:
     return LeaderboardService(
         repository=LeaderboardRepository(redis),
-        idempotency=IdempotencyStore(redis, settings.idempotency_ttl),
+        writer=IdempotentScoreWriter(redis, settings.idempotency_ttl),
         periods=PeriodResolver(settings.game_epoch),
         encoder=TieBreakEncoder(),
         clock=clock or SystemClock(),

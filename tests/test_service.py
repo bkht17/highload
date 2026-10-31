@@ -1,3 +1,4 @@
+import asyncio
 from datetime import timedelta
 
 import pytest
@@ -6,6 +7,7 @@ from leaderboard.domain import (
     IdempotencyConflictError,
     InvalidRequestError,
     PlayerNotRankedError,
+    SubmitResult,
     Window,
 )
 from leaderboard.service import LeaderboardService
@@ -47,6 +49,33 @@ async def test_same_match_id_with_another_payload_is_a_conflict(
 
     with pytest.raises(IdempotencyConflictError):
         await service.submit_score(submission(match_id="m-1", score=900))
+
+
+async def test_concurrent_requests_with_one_match_id_write_only_one_payload(
+    service: LeaderboardService,
+) -> None:
+    results = await asyncio.gather(
+        service.submit_score(submission(match_id="m-1", score=100)),
+        service.submit_score(submission(match_id="m-1", score=999)),
+        return_exceptions=True,
+    )
+
+    applied = [result for result in results if isinstance(result, SubmitResult)]
+    conflicts = [result for result in results if isinstance(result, IdempotencyConflictError)]
+    assert len(applied) == len(conflicts) == 1
+    assert applied[0].replayed is False
+    page = await service.top("arena", Window.DAILY, limit=10, offset=0)
+    assert [entry.score for entry in page.entries] == [100]
+
+
+async def test_concurrent_copies_of_one_request_are_written_once(
+    service: LeaderboardService,
+) -> None:
+    results = await asyncio.gather(
+        *(service.submit_score(submission(match_id="m-1", score=100)) for _ in range(5))
+    )
+
+    assert sorted(result.replayed for result in results) == [False, True, True, True, True]
 
 
 async def test_equal_scores_are_ordered_by_who_reached_them_first(

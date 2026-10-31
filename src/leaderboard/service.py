@@ -16,7 +16,7 @@ from leaderboard.domain import (
     TopPage,
     Window,
 )
-from leaderboard.idempotency import IdempotencyStore
+from leaderboard.idempotency import IdempotentScoreWriter, WriteOutcome
 from leaderboard.periods import Period, PeriodResolver
 from leaderboard.ranking import TieBreakEncoder
 from leaderboard.repository import LeaderboardRepository, StoredScore
@@ -41,33 +41,30 @@ class LeaderboardService:
     def __init__(
         self,
         repository: LeaderboardRepository,
-        idempotency: IdempotencyStore,
+        writer: IdempotentScoreWriter,
         periods: PeriodResolver,
         encoder: TieBreakEncoder,
         clock: Clock,
     ) -> None:
         self._repository = repository
-        self._idempotency = idempotency
+        self._writer = writer
         self._periods = periods
         self._encoder = encoder
         self._clock = clock
 
     async def submit_score(self, submission: ScoreSubmission) -> SubmitResult:
         self._validate_submission(submission)
-        idempotency_key = f"{submission.game_id}:{submission.match_id}"
-        fingerprint = self._fingerprint(submission)
-
-        known_fingerprint = await self._idempotency.find(idempotency_key)
-        if known_fingerprint is not None:
-            return self._replay(known_fingerprint, fingerprint)
-
         scores = [self._composite_for(window, submission) for window in Window]
-        await self._repository.save_best(submission.game_id, submission.user_id, scores)
-
-        # Two identical requests may both reach this line; ZADD GT made the second write
-        # harmless, so the one that loses SET NX simply reports a replay.
-        stored = await self._idempotency.remember(idempotency_key, fingerprint)
-        return SubmitResult(replayed=not stored)
+        outcome = await self._writer.write_once(
+            idempotency_key=f"{submission.game_id}:{submission.match_id}",
+            fingerprint=self._fingerprint(submission),
+            game_id=submission.game_id,
+            user_id=submission.user_id,
+            scores=scores,
+        )
+        if outcome is WriteOutcome.CONFLICT:
+            raise IdempotencyConflictError("match_id was already used with a different payload")
+        return SubmitResult(replayed=outcome is WriteOutcome.REPLAYED)
 
     async def top(self, game_id: str, window: Window, limit: int, offset: int) -> TopPage:
         if not 1 <= limit <= MAX_PAGE_SIZE:
@@ -125,12 +122,6 @@ class LeaderboardService:
             raise InvalidRequestError("played_at must include a timezone")
         if submission.played_at > self._clock.now() + MAX_CLOCK_SKEW:
             raise InvalidRequestError("played_at is in the future")
-
-    @staticmethod
-    def _replay(known_fingerprint: str, fingerprint: str) -> SubmitResult:
-        if known_fingerprint != fingerprint:
-            raise IdempotencyConflictError("match_id was already used with a different payload")
-        return SubmitResult(replayed=True)
 
     @staticmethod
     def _fingerprint(submission: ScoreSubmission) -> str:
