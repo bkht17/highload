@@ -41,7 +41,9 @@ message SubmitScoreResponse {
 message GetTopRequest {
   string game_id = 1;
   Window window = 2;
-  uint32 limit = 3;
+  // `optional` gives the field presence: unset means the default page of 100, while an explicit
+  // 0 is rejected. Without it proto3 cannot tell "not sent" from 0.
+  optional uint32 limit = 3;
   uint32 offset = 4;
 }
 
@@ -60,7 +62,8 @@ message GetPlayerStandingRequest {
   string game_id = 1;
   Window window = 2;
   int64 user_id = 3;
-  uint32 around = 4;
+  // Unset means 5 neighbours on each side; an explicit 0 asks for the player's own rank only.
+  optional uint32 around = 4;
 }
 
 message GetPlayerStandingResponse {

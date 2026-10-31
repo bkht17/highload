@@ -19,9 +19,10 @@ from leaderboard.domain import (
     TopPage,
     Window,
 )
-from leaderboard.service import LeaderboardService
+from leaderboard.service import DEFAULT_NEIGHBORS, LeaderboardService
 from leaderboard.transport.grpc_server import LeaderboardServicer
 from leaderboard.transport.rest_app import create_app
+from leaderboard.v1 import leaderboard_pb2 as pb
 from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
 from tests.conftest import submission
 
@@ -119,6 +120,31 @@ async def test_errors_map_to_the_same_domain_exceptions(client: LeaderboardClien
         await client.standing("arena", Window.DAILY, user_id=404, around=5)
     with pytest.raises(InvalidRequestError):
         await client.top("arena", Window.DAILY, limit=500, offset=0)
+
+
+async def test_grpc_fields_left_unset_get_the_same_defaults_as_rest(
+    service: LeaderboardService,
+) -> None:
+    for user_id in range(1, 21):
+        await service.submit_score(
+            submission(match_id=f"m-{user_id}", user_id=user_id, score=user_id * 10)
+        )
+
+    async with (
+        serve_grpc(service, request_timeout=0.5) as target,
+        grpc.aio.insecure_channel(target) as channel,
+    ):
+        stub = pb_grpc.LeaderboardServiceStub(channel)
+        top = await stub.GetTop(pb.GetTopRequest(game_id="arena", window=pb.WINDOW_DAILY))
+        standing = await stub.GetPlayerStanding(
+            pb.GetPlayerStandingRequest(game_id="arena", window=pb.WINDOW_DAILY, user_id=10)
+        )
+        with pytest.raises(grpc.aio.AioRpcError) as raised:
+            await stub.GetTop(pb.GetTopRequest(game_id="arena", window=pb.WINDOW_DAILY, limit=0))
+
+    assert len(top.entries) == 20
+    assert len(standing.neighbors) == 2 * DEFAULT_NEIGHBORS
+    assert raised.value.code() == grpc.StatusCode.INVALID_ARGUMENT
 
 
 async def test_grpc_server_enforces_its_budget_and_the_client_retries() -> None:

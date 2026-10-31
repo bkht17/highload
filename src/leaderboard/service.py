@@ -21,8 +21,10 @@ from leaderboard.periods import Period, PeriodResolver
 from leaderboard.ranking import TieBreakEncoder
 from leaderboard.repository import LeaderboardRepository, StoredScore
 
+DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 100
 MAX_PAGE_DEPTH = 1000
+DEFAULT_NEIGHBORS = 5
 MAX_NEIGHBORS = 50
 MAX_CLOCK_SKEW = timedelta(minutes=5)
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")

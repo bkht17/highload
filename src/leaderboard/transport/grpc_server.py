@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 
 from leaderboard.config import Settings
 from leaderboard.domain import LeaderboardError
-from leaderboard.service import LeaderboardService
+from leaderboard.service import DEFAULT_NEIGHBORS, DEFAULT_PAGE_SIZE, LeaderboardService
 from leaderboard.transport.grpc_mapping import (
     STATUS_BY_ERROR,
     standing_to_proto,
@@ -43,8 +43,9 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
         self, request: pb.GetTopRequest, context: grpc.aio.ServicerContext
     ) -> pb.GetTopResponse:
         async with self._guard(context):
+            limit = request.limit if request.HasField("limit") else DEFAULT_PAGE_SIZE
             page = await self._service.top(
-                request.game_id, window_from_proto(request.window), request.limit, request.offset
+                request.game_id, window_from_proto(request.window), limit, request.offset
             )
         return top_page_to_proto(page)
 
@@ -52,8 +53,9 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
         self, request: pb.GetPlayerStandingRequest, context: grpc.aio.ServicerContext
     ) -> pb.GetPlayerStandingResponse:
         async with self._guard(context):
+            around = request.around if request.HasField("around") else DEFAULT_NEIGHBORS
             standing = await self._service.standing(
-                request.game_id, window_from_proto(request.window), request.user_id, request.around
+                request.game_id, window_from_proto(request.window), request.user_id, around
             )
         return standing_to_proto(standing)
 

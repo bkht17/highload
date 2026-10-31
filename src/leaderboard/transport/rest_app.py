@@ -24,7 +24,7 @@ from leaderboard.domain import (
     ScoreSubmission,
     Window,
 )
-from leaderboard.service import LeaderboardService
+from leaderboard.service import DEFAULT_NEIGHBORS, DEFAULT_PAGE_SIZE, LeaderboardService
 from leaderboard.transport.rest_schemas import (
     StandingReply,
     SubmitScoreBody,
@@ -80,7 +80,7 @@ async def get_top(
     window: Window,
     request: Request,
     service: Annotated[LeaderboardService, Depends(get_service)],
-    limit: int = 100,
+    limit: int = DEFAULT_PAGE_SIZE,
     offset: int = 0,
 ) -> TopReply:
     page = await within_budget(request, service.top(game_id, window, limit, offset))
@@ -94,7 +94,7 @@ async def get_player_standing(
     user_id: int,
     request: Request,
     service: Annotated[LeaderboardService, Depends(get_service)],
-    around: int = 5,
+    around: int = DEFAULT_NEIGHBORS,
 ) -> StandingReply:
     standing = await within_budget(request, service.standing(game_id, window, user_id, around))
     return StandingReply.from_domain(standing)
