@@ -4,6 +4,7 @@ It exists to measure gRPC against: same logic, same storage, only the protocol d
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC
@@ -32,6 +33,8 @@ from leaderboard.transport.rest_schemas import (
     TopReply,
 )
 from leaderboard.wiring import open_service
+
+logger = logging.getLogger(__name__)
 
 type ServiceProvider = Callable[[], AbstractAsyncContextManager[LeaderboardService]]
 
@@ -118,7 +121,8 @@ async def handle_timeout(_: Request, __: Exception) -> JSONResponse:
     )
 
 
-async def handle_storage_error(_: Request, __: Exception) -> JSONResponse:
+async def handle_storage_error(_: Request, error: Exception) -> JSONResponse:
+    logger.error("storage error", exc_info=error)
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         content={"detail": "storage is temporarily unavailable"},
