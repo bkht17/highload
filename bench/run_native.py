@@ -141,6 +141,10 @@ class GhzRunner:
         command.append(self._config.grpc_target)
 
         report = json.loads(subprocess.run(command, capture_output=True, check=True).stdout)
+        # ghz reports no latency distribution when not a single call succeeded, e.g. the server
+        # is down. Such a series has no latency to report, so the run stops with ghz's own errors.
+        if not report["latencyDistribution"]:
+            raise RuntimeError(f"every {method} call failed: {report['errorDistribution']}")
         percentiles = {
             row["percentage"]: row["latency"] / 1e6 for row in report["latencyDistribution"]
         }
