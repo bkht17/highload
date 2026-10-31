@@ -1,7 +1,9 @@
 PYTHON := .venv/bin/python
 PROTO := proto/leaderboard/v1/leaderboard.proto
+BENCH_REDIS_PORT := 6390
+REDIS_URL ?= redis://localhost:$(BENCH_REDIS_PORT)/0
 
-.PHONY: install proto lint format test up down bench bench-native
+.PHONY: install proto lint format test up down bench-redis serve-grpc serve-rest bench bench-native
 
 install:
 	python3 -m venv .venv
@@ -26,6 +28,18 @@ up:
 
 down:
 	docker compose down
+
+# The measurement setup, each in its own terminal. Docker Desktop on macOS adds a VM network hop,
+# so the servers run natively. Redis runs without RDB/AOF: snapshot forks would land in the p99
+# of whichever protocol happened to be measured at that moment.
+bench-redis:
+	redis-server --port $(BENCH_REDIS_PORT) --save "" --appendonly no
+
+serve-grpc:
+	REDIS_URL=$(REDIS_URL) .venv/bin/leaderboard-grpc
+
+serve-rest:
+	REDIS_URL=$(REDIS_URL) .venv/bin/leaderboard-rest
 
 bench:
 	$(PYTHON) bench/run_benchmark.py

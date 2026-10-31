@@ -3,6 +3,9 @@
 Both servers must already be running against the same Redis (see README, "Benchmark").
 The script seeds one leaderboard, then sends identical scenarios through GrpcLeaderboardClient
 and RestLeaderboardClient, so only the protocol differs between the two series.
+
+The clients run with one attempt and a generous timeout: this script measures latency, so a
+slow request must be recorded as slow, not cut off and retried.
 """
 
 import argparse
@@ -17,6 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 import grpc
 import httpx
@@ -24,16 +28,18 @@ import httpx
 from leaderboard.clients.base import LeaderboardClient
 from leaderboard.clients.grpc_client import GrpcLeaderboardClient
 from leaderboard.clients.rest_client import RestLeaderboardClient
-from leaderboard.config import Settings
+from leaderboard.clients.retry import RetryPolicy
 from leaderboard.domain import ScoreSubmission, Window
 from leaderboard.transport.grpc_mapping import WINDOW_TO_PROTO, submission_to_proto
 from leaderboard.transport.rest_schemas import SubmitScoreBody
 from leaderboard.v1 import leaderboard_pb2 as pb
 from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
-from leaderboard.wiring import build_service, connect_redis
 
-SEED_BATCH_SIZE = 1_000
+SEED_CONCURRENCY = 64
 MAX_SEED_SCORE = 100_000
+MEASURE_ONLY = RetryPolicy(max_attempts=1, attempt_timeout=10.0, total_timeout=10.0)
+# Seeding only prepares data, so a transient failure is retried instead of aborting the run.
+SEED_RETRIES = RetryPolicy(max_attempts=5, attempt_timeout=5.0, total_timeout=30.0)
 PROTOCOL_LABELS = {"grpc": "gRPC (HTTP/2, protobuf)", "rest": "REST (HTTP/1.1, JSON)"}
 
 
@@ -41,7 +47,6 @@ PROTOCOL_LABELS = {"grpc": "gRPC (HTTP/2, protobuf)", "rest": "REST (HTTP/1.1, J
 class BenchmarkConfig:
     grpc_target: str
     rest_url: str
-    redis_url: str
     game_id: str
     players: int
     requests: int
@@ -60,11 +65,11 @@ class LatencyStats:
     p99_ms: float
     mean_ms: float
     throughput_rps: float
+    failed: int
 
     @classmethod
-    def from_samples(
-        cls, scenario: str, protocol: str, samples: list[float], elapsed: float
-    ) -> "LatencyStats":
+    def from_run(cls, scenario: str, protocol: str, run: "LoadRun") -> "LatencyStats":
+        samples = run.samples
         cut_points = statistics.quantiles(samples, n=100, method="inclusive")
         return cls(
             scenario=scenario,
@@ -74,7 +79,8 @@ class LatencyStats:
             p95_ms=round(cut_points[94] * 1000, 2),
             p99_ms=round(cut_points[98] * 1000, 2),
             mean_ms=round(statistics.fmean(samples) * 1000, 2),
-            throughput_rps=round(len(samples) / elapsed, 1),
+            throughput_rps=round(len(samples) / run.elapsed, 1),
+            failed=run.failed,
         )
 
 
@@ -89,22 +95,30 @@ class PayloadSize:
         return round(self.json_bytes / self.protobuf_bytes, 2)
 
 
+class LoadRun(NamedTuple):
+    samples: list[float]  # latencies of the successful calls, seconds
+    failed: int
+    elapsed: float
+
+
 class LoadRunner:
-    """Sends `requests` calls with at most `concurrency` of them in flight at once."""
+    """Sends `requests` calls with at most `concurrency` of them in flight at once.
+
+    A failed call is counted, not raised: under saturation the server sheds some requests
+    (its time budget), and that is part of the result rather than a reason to stop.
+    """
 
     def __init__(self, concurrency: int) -> None:
         self._concurrency = concurrency
 
-    async def measure(
-        self, requests: int, send: Callable[[int], Awaitable[object]]
-    ) -> tuple[list[float], float]:
+    async def measure(self, requests: int, send: Callable[[int], Awaitable[object]]) -> LoadRun:
         slots = asyncio.Semaphore(self._concurrency)
         samples: list[float] = []
         started = time.perf_counter()
-        await asyncio.gather(
+        outcomes = await asyncio.gather(
             *(self._timed_call(slots, samples, send, index) for index in range(requests))
         )
-        return samples, time.perf_counter() - started
+        return LoadRun(samples, outcomes.count(False), time.perf_counter() - started)
 
     @staticmethod
     async def _timed_call(
@@ -112,11 +126,15 @@ class LoadRunner:
         samples: list[float],
         send: Callable[[int], Awaitable[object]],
         index: int,
-    ) -> None:
+    ) -> bool:
         async with slots:
             started = time.perf_counter()
-            await send(index)
+            try:
+                await send(index)
+            except Exception:
+                return False
             samples.append(time.perf_counter() - started)
+            return True
 
 
 class Scenarios:
@@ -218,10 +236,10 @@ class Benchmark:
         self._scenarios = Scenarios(config.game_id, config.players, run_id=str(int(time.time())))
 
     async def run(self) -> tuple[list[LatencyStats], list[PayloadSize]]:
-        await self._seed()
+        await seed_leaderboard(self._config.grpc_target, self._config.game_id, self._config.players)
         clients: dict[str, LeaderboardClient] = {
-            "grpc": GrpcLeaderboardClient(self._config.grpc_target),
-            "rest": RestLeaderboardClient(self._config.rest_url),
+            "grpc": GrpcLeaderboardClient(self._config.grpc_target, MEASURE_ONLY),
+            "rest": RestLeaderboardClient(self._config.rest_url, MEASURE_ONLY),
         }
         latencies = []
         try:
@@ -242,40 +260,43 @@ class Benchmark:
         client: LeaderboardClient,
     ) -> LatencyStats:
         await self._runner.measure(self._config.warmup, partial(scenario, client, f"{protocol}-w"))
-        samples, elapsed = await self._runner.measure(
-            self._config.requests, partial(scenario, client, protocol)
+        run = await self._runner.measure(self._config.requests, partial(scenario, client, protocol))
+        stats = LatencyStats.from_run(scenario_name, PROTOCOL_LABELS[protocol], run)
+        print(
+            f"{scenario_name:<18} {protocol:<24} p50={stats.p50_ms}ms p99={stats.p99_ms}ms "
+            f"failed={stats.failed}"
         )
-        stats = LatencyStats.from_samples(
-            scenario_name, PROTOCOL_LABELS[protocol], samples, elapsed
-        )
-        print(f"{scenario_name:<18} {protocol:<24} p50={stats.p50_ms}ms p99={stats.p99_ms}ms")
         return stats
 
-    async def _seed(self) -> None:
-        """Fills today's leaderboard through the real service, so data looks like production."""
-        redis = connect_redis(Settings(redis_url=self._config.redis_url, redis_timeout=5.0))
-        service = build_service(redis, Settings())
-        rng = random.Random(42)
-        now = datetime.now(UTC)
-        try:
-            for first in range(0, self._config.players, SEED_BATCH_SIZE):
-                last = min(first + SEED_BATCH_SIZE, self._config.players)
-                await asyncio.gather(
-                    *(
-                        service.submit_score(
-                            ScoreSubmission(
-                                game_id=self._config.game_id,
-                                match_id=f"seed-{user_id}",
-                                user_id=user_id,
-                                score=rng.randint(0, MAX_SEED_SCORE),
-                                played_at=now,
-                            )
-                        )
-                        for user_id in range(first + 1, last + 1)
-                    )
-                )
-        finally:
-            await redis.aclose()
+
+async def seed_leaderboard(grpc_target: str, game_id: str, players: int) -> None:
+    """Fills today's leaderboard through the API, so the data looks like production.
+
+    Seeding is idempotent: on a second run every match_id is a replay and nothing changes.
+    """
+    rng = random.Random(42)
+    scores = [rng.randint(0, MAX_SEED_SCORE) for _ in range(players)]
+    # A fixed moment keeps the payload, and so the fingerprint, the same on every run today.
+    start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    client = GrpcLeaderboardClient(grpc_target, SEED_RETRIES)
+
+    def submit(index: int) -> Awaitable[object]:
+        return client.submit_score(
+            ScoreSubmission(
+                game_id=game_id,
+                match_id=f"seed-{index + 1}",
+                user_id=index + 1,
+                score=scores[index],
+                played_at=start_of_day,
+            )
+        )
+
+    try:
+        run = await LoadRunner(SEED_CONCURRENCY).measure(players, submit)
+    finally:
+        await client.close()
+    if run.failed:
+        raise RuntimeError(f"seeding failed for {run.failed} of {players} players")
 
 
 class ReportWriter:
@@ -313,12 +334,12 @@ class ReportWriter:
             "",
             "## Latency (client-side, ms)",
             "",
-            "| Scenario | Protocol | p50 | p95 | p99 | mean | throughput, req/s |",
-            "|---|---|---|---|---|---|---|",
+            "| Scenario | Protocol | p50 | p95 | p99 | mean | throughput, req/s | failed |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         lines += [
             f"| {s.scenario} | {s.protocol} | {s.p50_ms} | {s.p95_ms} | {s.p99_ms} "
-            f"| {s.mean_ms} | {s.throughput_rps} |"
+            f"| {s.mean_ms} | {s.throughput_rps} | {s.failed} |"
             for s in latencies
         ]
         lines += [
@@ -339,7 +360,6 @@ def parse_config() -> BenchmarkConfig:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grpc-target", default="localhost:50051")
     parser.add_argument("--rest-url", default="http://localhost:8000")
-    parser.add_argument("--redis-url", default="redis://localhost:6380/0")
     parser.add_argument("--game-id", default="bench")
     parser.add_argument("--players", type=int, default=50_000)
     parser.add_argument("--requests", type=int, default=5_000)
