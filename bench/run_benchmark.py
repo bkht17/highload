@@ -194,7 +194,10 @@ class PayloadProbe:
     async def _json_sizes(self, submission: ScoreSubmission) -> dict[str, int]:
         game_id = self._config.game_id
         body = SubmitScoreBody(
-            user_id=submission.user_id, score=submission.score, played_at=submission.played_at
+            match_id=submission.match_id,
+            user_id=submission.user_id,
+            score=submission.score,
+            played_at=submission.played_at,
         )
         async with httpx.AsyncClient(base_url=self._config.rest_url) as http:
             top = await http.get(f"/v1/games/{game_id}/leaderboards/daily", params={"limit": 100})

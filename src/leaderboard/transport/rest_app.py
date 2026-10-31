@@ -58,14 +58,17 @@ async def within_budget[T](request: Request, operation: Awaitable[T]) -> T:
 async def submit_score(
     game_id: str,
     body: SubmitScoreBody,
-    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
     request: Request,
     service: Annotated[LeaderboardService, Depends(get_service)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> SubmitScoreReply:
-    """The Idempotency-Key header carries the match_id, exactly like match_id in gRPC."""
+    """The match_id is the idempotency key, as in gRPC. The SIS #1 contract also repeats it in
+    the standard Idempotency-Key header; when the header is sent, it must name the same match."""
+    if idempotency_key is not None and idempotency_key != body.match_id:
+        raise InvalidRequestError("Idempotency-Key must be equal to match_id")
     submission = ScoreSubmission(
         game_id=game_id,
-        match_id=idempotency_key,
+        match_id=body.match_id,
         user_id=body.user_id,
         score=body.score,
         played_at=body.played_at.astimezone(UTC),

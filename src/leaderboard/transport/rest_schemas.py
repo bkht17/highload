@@ -9,6 +9,7 @@ from leaderboard.domain import PlayerStanding, RankedEntry, TopPage
 
 
 class SubmitScoreBody(BaseModel):
+    match_id: str
     user_id: int
     score: int
     played_at: datetime

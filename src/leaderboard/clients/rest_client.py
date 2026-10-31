@@ -59,7 +59,10 @@ class RestLeaderboardClient:
 
     async def submit_score(self, submission: ScoreSubmission) -> SubmitResult:
         body = SubmitScoreBody(
-            user_id=submission.user_id, score=submission.score, played_at=submission.played_at
+            match_id=submission.match_id,
+            user_id=submission.user_id,
+            score=submission.score,
+            played_at=submission.played_at,
         )
         response = await self._send(
             "POST",

@@ -24,7 +24,7 @@ from leaderboard.transport.grpc_server import LeaderboardServicer
 from leaderboard.transport.rest_app import create_app
 from leaderboard.v1 import leaderboard_pb2 as pb
 from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
-from tests.conftest import submission
+from tests.conftest import NOW, submission
 
 FAST_RETRIES = RetryPolicy(
     max_attempts=3, attempt_timeout=1.0, total_timeout=5.0, base_delay=0.001, max_delay=0.002
@@ -145,6 +145,24 @@ async def test_grpc_fields_left_unset_get_the_same_defaults_as_rest(
     assert len(top.entries) == 20
     assert len(standing.neighbors) == 2 * DEFAULT_NEIGHBORS
     assert raised.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+
+
+async def test_rest_idempotency_key_header_must_match_the_body(
+    service: LeaderboardService,
+) -> None:
+    app = create_app(lambda: nullcontext(service), request_timeout=0.5)
+    body = {"match_id": "m-1", "user_id": 1, "score": 10, "played_at": NOW.isoformat()}
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http,
+    ):
+        mismatch = await http.post(
+            "/v1/games/arena/scores", json=body, headers={"Idempotency-Key": "m-2"}
+        )
+        without_header = await http.post("/v1/games/arena/scores", json=body)
+
+    assert mismatch.status_code == 400
+    assert without_header.status_code == 202
 
 
 async def test_grpc_server_enforces_its_budget_and_the_client_retries() -> None:
