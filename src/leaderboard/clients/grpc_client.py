@@ -1,7 +1,6 @@
-"""gRPC client with a per-call deadline and retries on transient status codes."""
+"""gRPC client with per-attempt deadlines and retries on transient status codes."""
 
 from collections.abc import Awaitable, Callable
-from functools import partial
 
 import grpc
 from google.protobuf.message import Message
@@ -26,13 +25,10 @@ def is_retryable_rpc_error(error: Exception) -> bool:
 
 
 class GrpcLeaderboardClient:
-    def __init__(
-        self, target: str, timeout: float = 1.0, retry_policy: RetryPolicy | None = None
-    ) -> None:
+    def __init__(self, target: str, retry_policy: RetryPolicy | None = None) -> None:
         # One channel = one HTTP/2 connection; all concurrent calls are multiplexed over it.
         self._channel = grpc.aio.insecure_channel(target)
         self._stub = pb_grpc.LeaderboardServiceStub(self._channel)
-        self._timeout = timeout
         self._retrier = Retrier(retry_policy or RetryPolicy(), is_retryable_rpc_error)
 
     async def submit_score(self, submission: ScoreSubmission) -> SubmitResult:
@@ -60,9 +56,12 @@ class GrpcLeaderboardClient:
     async def _call[TResponse](
         self, method: Callable[..., Awaitable[TResponse]], request: Message
     ) -> TResponse:
-        """Each attempt gets its own deadline (`timeout`); domain errors are re-raised as such."""
+        """Each attempt carries its own deadline, which the server sees and respects.
+
+        Domain errors are re-raised as such.
+        """
         try:
-            return await self._retrier.run(partial(method, request, timeout=self._timeout))
+            return await self._retrier.run(lambda timeout: method(request, timeout=timeout))
         except grpc.aio.AioRpcError as error:
             domain_error = ERROR_BY_STATUS.get(error.code())
             if domain_error is None:

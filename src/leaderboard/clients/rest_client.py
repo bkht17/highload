@@ -1,4 +1,4 @@
-"""REST/JSON client with a per-request timeout and retries on transient failures."""
+"""REST/JSON client with per-attempt timeouts and retries on transient failures."""
 
 from functools import partial
 from typing import Any
@@ -46,7 +46,6 @@ class RestLeaderboardClient:
     def __init__(
         self,
         base_url: str,
-        timeout: float = 1.0,
         retry_policy: RetryPolicy | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         pool_size: int = DEFAULT_POOL_SIZE,
@@ -55,9 +54,7 @@ class RestLeaderboardClient:
         # connections alive as there are concurrent requests; otherwise the extra ones are
         # closed after use and every request pays for a new TCP handshake.
         limits = httpx.Limits(max_connections=pool_size, max_keepalive_connections=pool_size)
-        self._http = httpx.AsyncClient(
-            base_url=base_url, timeout=timeout, transport=transport, limits=limits
-        )
+        self._http = httpx.AsyncClient(base_url=base_url, transport=transport, limits=limits)
         self._retrier = Retrier(retry_policy or RetryPolicy(), is_retryable_http_error)
 
     async def submit_score(self, submission: ScoreSubmission) -> SubmitResult:
@@ -104,7 +101,10 @@ class RestLeaderboardClient:
                 raise
             raise domain_error(error.response.json().get("detail", "")) from error
 
-    async def _attempt(self, method: str, url: str, **options: Any) -> httpx.Response:
-        response = await self._http.request(method, url, **options)
+    async def _attempt(
+        self, method: str, url: str, timeout: float, **options: Any
+    ) -> httpx.Response:
+        """The timeout stays on the client: unlike a gRPC deadline, the server never sees it."""
+        response = await self._http.request(method, url, timeout=timeout, **options)
         response.raise_for_status()
         return response

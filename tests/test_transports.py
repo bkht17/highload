@@ -25,7 +25,9 @@ from leaderboard.transport.rest_app import create_app
 from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
 from tests.conftest import submission
 
-FAST_RETRIES = RetryPolicy(max_attempts=3, base_delay=0.001, max_delay=0.002)
+FAST_RETRIES = RetryPolicy(
+    max_attempts=3, attempt_timeout=1.0, total_timeout=5.0, base_delay=0.001, max_delay=0.002
+)
 
 
 class SlowService(LeaderboardService):
@@ -41,18 +43,25 @@ class SlowService(LeaderboardService):
 
 
 @asynccontextmanager
-async def open_grpc_client(
-    service: LeaderboardService, request_timeout: float
-) -> AsyncIterator[GrpcLeaderboardClient]:
+async def serve_grpc(service: LeaderboardService, request_timeout: float) -> AsyncIterator[str]:
+    """Starts a gRPC server on a free port and yields its address."""
     server = grpc.aio.server()
     servicer = LeaderboardServicer(service, request_timeout)
     pb_grpc.add_LeaderboardServiceServicer_to_server(servicer, server)
     port = server.add_insecure_port("127.0.0.1:0")
     await server.start()
-    client = GrpcLeaderboardClient(f"127.0.0.1:{port}", timeout=1.0, retry_policy=FAST_RETRIES)
-    yield client
-    await client.close()
+    yield f"127.0.0.1:{port}"
     await server.stop(None)
+
+
+@asynccontextmanager
+async def open_grpc_client(
+    service: LeaderboardService, request_timeout: float
+) -> AsyncIterator[GrpcLeaderboardClient]:
+    async with serve_grpc(service, request_timeout) as target:
+        client = GrpcLeaderboardClient(target, retry_policy=FAST_RETRIES)
+        yield client
+        await client.close()
 
 
 @asynccontextmanager

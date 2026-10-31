@@ -11,10 +11,16 @@ class Settings:
     redis_url: str = "redis://localhost:6379/0"
     grpc_port: int = 50051
     http_port: int = 8000
-    # Server-side budget for one request; a client deadline can only make it shorter.
-    request_timeout: float = 0.5
-    # Socket timeout for every Redis command, so a stuck Redis cannot hang a request.
-    redis_timeout: float = 0.2
+    # Server-side budget for one request: twice the SIS #1 target of p99 < 50 ms in the service.
+    # Past it the answer cannot fit the 200 ms end-to-end budget anyway. A client deadline can
+    # only make it shorter.
+    request_timeout: float = 0.1
+    # Socket timeout for every Redis command (and for waiting for a pooled connection), so a
+    # stuck Redis cannot hang a request. A ZSET command takes well under 1 ms, but in asyncio the
+    # timeout also counts event-loop lag, and a Redis fork for an RDB snapshot pauses it too:
+    # 50 ms once failed a whole burst of healthy requests. 80 ms still ends before the request
+    # budget, so a dead Redis is reported as UNAVAILABLE rather than as a generic timeout.
+    redis_timeout: float = 0.08
     redis_max_connections: int = 50
     idempotency_ttl: timedelta = timedelta(days=1)
     game_epoch: datetime = datetime(2026, 1, 1, tzinfo=UTC)
