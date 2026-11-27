@@ -69,19 +69,25 @@ class LatencyStats:
 
     @classmethod
     def from_run(cls, scenario: str, protocol: str, run: "LoadRun") -> "LatencyStats":
-        samples = run.samples
-        cut_points = statistics.quantiles(samples, n=100, method="inclusive")
+        p50_ms, p95_ms, p99_ms = percentiles_ms(run.samples)
         return cls(
             scenario=scenario,
             protocol=protocol,
-            requests=len(samples),
-            p50_ms=round(cut_points[49] * 1000, 2),
-            p95_ms=round(cut_points[94] * 1000, 2),
-            p99_ms=round(cut_points[98] * 1000, 2),
-            mean_ms=round(statistics.fmean(samples) * 1000, 2),
-            throughput_rps=round(len(samples) / run.elapsed, 1),
+            requests=len(run.samples),
+            p50_ms=p50_ms,
+            p95_ms=p95_ms,
+            p99_ms=p99_ms,
+            mean_ms=round(statistics.fmean(run.samples) * 1000, 2),
+            throughput_rps=round(len(run.samples) / run.elapsed, 1),
             failed=run.failed,
         )
+
+
+def percentiles_ms(samples: list[float]) -> tuple[float, float, float]:
+    """p50, p95 and p99 of latencies given in seconds, in milliseconds."""
+    cut_points = statistics.quantiles(samples, n=100, method="inclusive")
+    p50, p95, p99 = cut_points[49], cut_points[94], cut_points[98]
+    return round(p50 * 1000, 2), round(p95 * 1000, 2), round(p99 * 1000, 2)
 
 
 @dataclass(frozen=True, slots=True)
