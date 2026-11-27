@@ -1,3 +1,38 @@
+x-postgres: &postgres
+  image: postgres:17-alpine
+  # Two CPUs each, as if primary and replica were separate machines: without a limit both share
+  # every core of the laptop, and moving reads to the replica could not free the primary.
+  cpus: 2
+  environment: &postgres-env
+    POSTGRES_USER: leaderboard
+    POSTGRES_PASSWORD: leaderboard
+    POSTGRES_DB: leaderboard
+    REPLICATION_PASSWORD: replicator
+  command:
+    - postgres
+    - -c
+    - shared_buffers=256MB
+    - -c
+    - effective_cache_size=768MB
+    - -c
+    - work_mem=16MB
+    - -c
+    - maintenance_work_mem=256MB
+    - -c
+    - max_connections=200
+    - -c
+    - wal_keep_size=4GB
+    - -c
+    - max_wal_size=2GB
+    - -c
+    - shared_preload_libraries=pg_stat_statements
+    - -c
+    - track_io_timing=on
+  healthcheck:
+    test: ["CMD", "pg_isready", "--username", "leaderboard", "--dbname", "leaderboard"]
+    interval: 2s
+    retries: 30
+
 services:
   redis:
     image: redis:7.4-alpine
@@ -8,22 +43,66 @@ services:
       interval: 2s
       retries: 15
 
+  postgres-primary:
+    <<: *postgres
+    ports: ["5442:5432"]
+    volumes:
+      - ./deploy/postgres/primary-init.sh:/docker-entrypoint-initdb.d/10-replication.sh:ro
+
+  postgres-replica:
+    <<: *postgres
+    user: postgres
+    environment:
+      <<: *postgres-env
+      PRIMARY_HOST: postgres-primary
+    entrypoint: ["/replica-entrypoint.sh"]
+    ports: ["5443:5432"]
+    volumes:
+      - ./deploy/postgres/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+
+  pgbouncer:
+    build: deploy/pgbouncer
+    ports: ["6442:6432"]
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+
+  migrate:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: leaderboard
+    command: ["psql", "--host", "postgres-primary", "--username", "leaderboard",
+              "--dbname", "leaderboard", "--set", "ON_ERROR_STOP=1", "--file", "/db/schema.sql"]
+    volumes:
+      - ./db:/db:ro
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+
   grpc:
     build: .
     command: ["leaderboard-grpc"]
-    environment:
+    environment: &app-env
       REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://leaderboard:leaderboard@pgbouncer:6432/leaderboard
+      DATABASE_REPLICA_URL: postgresql://leaderboard:leaderboard@pgbouncer:6432/leaderboard_replica
     ports: ["50051:50051"]
-    depends_on:
+    depends_on: &app-deps
       redis:
         condition: service_healthy
+      pgbouncer:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
 
   rest:
     build: .
     command: ["leaderboard-rest"]
-    environment:
-      REDIS_URL: redis://redis:6379/0
+    environment: *app-env
     ports: ["8000:8000"]
-    depends_on:
-      redis:
-        condition: service_healthy
+    depends_on: *app-deps
