@@ -1,0 +1,33 @@
+SELECT match_id, score, played_at
+FROM baseline.score_events
+WHERE game_id = $1 AND user_id = $2 AND played_at >= $3 AND played_at < $4
+ORDER BY played_at DESC
+LIMIT $5
+
+Limit  (cost=117311.11..117311.12 rows=4 width=35) (actual time=2738.741..2782.453 rows=1 loops=1)
+  Buffers: shared hit=256 read=64980
+  I/O Timings: shared read=7040.830
+  ->  Sort  (cost=117311.11..117311.12 rows=4 width=35) (actual time=2624.776..2668.487 rows=1 loops=1)
+        Sort Key: played_at DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=256 read=64980
+        I/O Timings: shared read=7040.830
+        ->  Gather  (cost=1000.00..117311.07 rows=4 width=35) (actual time=2620.769..2668.364 rows=1 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=256 read=64980
+              I/O Timings: shared read=7040.830
+              ->  Parallel Seq Scan on score_events  (cost=0.00..116310.68 rows=2 width=35) (actual time=1779.060..2564.318 rows=0 loops=3)
+                    Filter: ((played_at >= '2026-10-28 07:07:22.149741+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:12:22.149741+00'::timestamp with time zone) AND (game_id = 'bench'::text) AND (user_id = '249524'::bigint))
+                    Rows Removed by Filter: 2043715
+                    Buffers: shared hit=256 read=64980
+                    I/O Timings: shared read=7040.830
+Planning:
+  Buffers: shared hit=30 read=3 dirtied=5
+  I/O Timings: shared read=0.096
+Planning Time: 0.582 ms
+JIT:
+  Functions: 13
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 30.789 ms (Deform 5.645 ms), Inlining 0.000 ms, Optimization 14.585 ms, Emission 179.924 ms, Total 225.298 ms
+Execution Time: 2807.697 ms

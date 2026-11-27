@@ -1,0 +1,30 @@
+SELECT user_id, max(score) AS best
+FROM score_events
+WHERE game_id = $1 AND played_at >= $2 AND played_at < $3
+GROUP BY user_id
+ORDER BY best DESC
+LIMIT 100
+
+Limit  (cost=3946.84..3947.09 rows=100 width=16) (actual time=201.956..201.965 rows=100 loops=1)
+  Buffers: shared read=1030
+  I/O Timings: shared read=137.092
+  ->  Sort  (cost=3946.84..3981.42 rows=13831 width=16) (actual time=201.954..201.958 rows=100 loops=1)
+        Sort Key: (max(score_events.score)) DESC
+        Sort Method: top-N heapsort  Memory: 31kB
+        Buffers: shared read=1030
+        I/O Timings: shared read=137.092
+        ->  HashAggregate  (cost=3279.92..3418.23 rows=13831 width=16) (actual time=186.269..195.900 rows=95147 loops=1)
+              Group Key: score_events.user_id
+              Batches: 1  Memory Usage: 9233kB
+              Buffers: shared read=1030
+              I/O Timings: shared read=137.092
+              ->  Seq Scan on score_events_20261028 score_events  (cost=0.00..2780.02 rows=99981 width=16) (actual time=1.248..152.111 rows=100000 loops=1)
+                    Filter: ((played_at >= '2026-10-28 00:00:00+00'::timestamp with time zone) AND (played_at < '2026-10-29 00:00:00+00'::timestamp with time zone) AND (game_id = 'bench'::text))
+                    Rows Removed by Filter: 1
+                    Buffers: shared read=1030
+                    I/O Timings: shared read=137.092
+Planning:
+  Buffers: shared read=3
+  I/O Timings: shared read=3.156
+Planning Time: 5.520 ms
+Execution Time: 202.860 ms

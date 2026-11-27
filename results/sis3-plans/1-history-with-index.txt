@@ -1,0 +1,18 @@
+SELECT match_id, score, played_at
+FROM baseline.score_events
+WHERE game_id = $1 AND user_id = $2 AND played_at >= $3 AND played_at < $4
+ORDER BY played_at DESC
+LIMIT $5
+
+Limit  (cost=0.56..13.91 rows=4 width=35) (actual time=0.568..0.575 rows=3 loops=1)
+  Buffers: shared hit=2 read=5
+  I/O Timings: shared read=0.541
+  ->  Index Scan using score_events_player_history_idx on score_events  (cost=0.56..13.91 rows=4 width=35) (actual time=0.567..0.573 rows=3 loops=1)
+        Index Cond: ((game_id = 'bench'::text) AND (user_id = '311366'::bigint) AND (played_at >= '2026-10-28 07:10:05.280787+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:15:05.280787+00'::timestamp with time zone))
+        Buffers: shared hit=2 read=5
+        I/O Timings: shared read=0.541
+Planning:
+  Buffers: shared hit=32 read=3
+  I/O Timings: shared read=0.727
+Planning Time: 1.480 ms
+Execution Time: 0.592 ms

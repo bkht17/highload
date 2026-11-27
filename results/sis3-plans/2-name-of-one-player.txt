@@ -1,0 +1,11 @@
+SELECT user_id, username FROM players WHERE user_id = $1
+
+Index Scan using players_pkey on players  (cost=0.42..8.44 rows=1 width=21) (actual time=0.824..0.824 rows=1 loops=1)
+  Index Cond: (user_id = '287603'::bigint)
+  Buffers: shared read=4
+  I/O Timings: shared read=0.793
+Planning:
+  Buffers: shared hit=24 read=2
+  I/O Timings: shared read=0.557
+Planning Time: 0.741 ms
+Execution Time: 0.831 ms
