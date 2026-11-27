@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, nullcontext
+from datetime import timedelta
 
 import grpc
 import httpx
@@ -19,7 +20,7 @@ from leaderboard.domain import (
     TopPage,
     Window,
 )
-from leaderboard.service import DEFAULT_NEIGHBORS, LeaderboardService
+from leaderboard.service import DEFAULT_HISTORY_SIZE, DEFAULT_NEIGHBORS, LeaderboardService
 from leaderboard.transport.grpc_server import LeaderboardServicer
 from leaderboard.transport.rest_app import create_app
 from leaderboard.v1 import leaderboard_pb2 as pb
@@ -120,6 +121,38 @@ async def test_errors_map_to_the_same_domain_exceptions(client: LeaderboardClien
         await client.standing("arena", Window.DAILY, user_id=404, around=5)
     with pytest.raises(InvalidRequestError):
         await client.top("arena", Window.DAILY, limit=500, offset=0)
+
+
+async def test_history_and_names_reach_the_client(client: LeaderboardClient) -> None:
+    earlier = NOW - timedelta(hours=1)
+    await client.submit_score(submission(match_id="a", user_id=1, score=300, played_at=earlier))
+    await client.submit_score(submission(match_id="b", user_id=1, score=200))
+
+    matches = await client.history("arena", user_id=1, limit=10)
+    page = await client.top("arena", Window.DAILY, limit=10, offset=0)
+
+    assert [(match.match_id, match.score, match.played_at) for match in matches] == [
+        ("b", 200, NOW),
+        ("a", 300, earlier),
+    ]
+    assert [entry.username for entry in page.entries] == ["alice"]
+
+
+async def test_grpc_history_without_limit_gets_the_default_page(
+    service: LeaderboardService,
+) -> None:
+    for minute in range(DEFAULT_HISTORY_SIZE + 5):
+        played_at = NOW - timedelta(minutes=minute)
+        await service.submit_score(submission(match_id=f"m-{minute}", played_at=played_at))
+
+    async with (
+        serve_grpc(service, request_timeout=0.5) as target,
+        grpc.aio.insecure_channel(target) as channel,
+    ):
+        stub = pb_grpc.LeaderboardServiceStub(channel)
+        reply = await stub.GetMatchHistory(pb.GetMatchHistoryRequest(game_id="arena", user_id=1))
+
+    assert len(reply.matches) == DEFAULT_HISTORY_SIZE
 
 
 async def test_grpc_fields_left_unset_get_the_same_defaults_as_rest(

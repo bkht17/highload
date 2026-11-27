@@ -14,7 +14,6 @@ import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, Header, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from redis.exceptions import RedisError
 
 from leaderboard.config import Settings
 from leaderboard.domain import (
@@ -25,14 +24,20 @@ from leaderboard.domain import (
     ScoreSubmission,
     Window,
 )
-from leaderboard.service import DEFAULT_NEIGHBORS, DEFAULT_PAGE_SIZE, LeaderboardService
+from leaderboard.service import (
+    DEFAULT_HISTORY_SIZE,
+    DEFAULT_NEIGHBORS,
+    DEFAULT_PAGE_SIZE,
+    LeaderboardService,
+)
 from leaderboard.transport.rest_schemas import (
+    HistoryReply,
     StandingReply,
     SubmitScoreBody,
     SubmitScoreReply,
     TopReply,
 )
-from leaderboard.wiring import open_service
+from leaderboard.wiring import STORAGE_ERRORS, open_service
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +111,18 @@ async def get_player_standing(
     return StandingReply.from_domain(standing)
 
 
+@router.get("/players/{user_id}/matches")
+async def get_match_history(
+    game_id: str,
+    user_id: int,
+    request: Request,
+    service: Annotated[LeaderboardService, Depends(get_service)],
+    limit: int = DEFAULT_HISTORY_SIZE,
+) -> HistoryReply:
+    matches = await within_budget(request, service.history(game_id, user_id, limit))
+    return HistoryReply.from_domain(matches)
+
+
 async def handle_domain_error(_: Request, error: Exception) -> JSONResponse:
     code = STATUS_BY_ERROR.get(type(error), status.HTTP_400_BAD_REQUEST)
     return JSONResponse(status_code=code, content={"detail": str(error)})
@@ -144,7 +161,8 @@ def create_app(service_provider: ServiceProvider, request_timeout: float) -> Fas
     app.add_exception_handler(LeaderboardError, handle_domain_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(TimeoutError, handle_timeout)
-    app.add_exception_handler(RedisError, handle_storage_error)
+    for storage_error in STORAGE_ERRORS:
+        app.add_exception_handler(storage_error, handle_storage_error)
     return app
 
 

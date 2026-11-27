@@ -51,6 +51,11 @@ class LeaderboardServiceStub:
                 request_serializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingRequest.SerializeToString,
                 response_deserializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingResponse.FromString,
                 _registered_method=True)
+        self.GetMatchHistory = channel.unary_unary(
+                '/leaderboard.v1.LeaderboardService/GetMatchHistory',
+                request_serializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryRequest.SerializeToString,
+                response_deserializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryResponse.FromString,
+                _registered_method=True)
 
 
 class LeaderboardServiceServicer:
@@ -80,6 +85,13 @@ class LeaderboardServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetMatchHistory(self, request, context):
+        """Returns the player's latest matches of the last 30 days, newest first.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_LeaderboardServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -97,6 +109,11 @@ def add_LeaderboardServiceServicer_to_server(servicer, server):
                     servicer.GetPlayerStanding,
                     request_deserializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingRequest.FromString,
                     response_serializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingResponse.SerializeToString,
+            ),
+            'GetMatchHistory': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetMatchHistory,
+                    request_deserializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryRequest.FromString,
+                    response_serializer=leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -182,6 +199,33 @@ class LeaderboardService:
             '/leaderboard.v1.LeaderboardService/GetPlayerStanding',
             leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingRequest.SerializeToString,
             leaderboard_dot_v1_dot_leaderboard__pb2.GetPlayerStandingResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetMatchHistory(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/leaderboard.v1.LeaderboardService/GetMatchHistory',
+            leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryRequest.SerializeToString,
+            leaderboard_dot_v1_dot_leaderboard__pb2.GetMatchHistoryResponse.FromString,
             options,
             channel_credentials,
             insecure,

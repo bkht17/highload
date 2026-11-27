@@ -11,7 +11,7 @@ from leaderboard.domain import (
     Window,
 )
 from leaderboard.service import LeaderboardService
-from tests.conftest import NOW, submission
+from tests.conftest import NOW, InMemoryMatchHistory, submission
 
 
 async def test_submitted_score_appears_in_every_window(service: LeaderboardService) -> None:
@@ -126,6 +126,19 @@ async def test_standing_of_the_leader_has_no_one_above(service: LeaderboardServi
     assert [entry.user_id for entry in standing.neighbors] == [1]
 
 
+async def test_ranks_carry_the_players_names(service: LeaderboardService) -> None:
+    await service.submit_score(submission(match_id="a", user_id=1, score=30))
+    await service.submit_score(submission(match_id="b", user_id=2, score=20))
+    await service.submit_score(submission(match_id="c", user_id=3, score=10))
+
+    page = await service.top("arena", Window.DAILY, limit=10, offset=0)
+    standing = await service.standing("arena", Window.DAILY, user_id=2, around=1)
+
+    assert [entry.username for entry in page.entries] == ["alice", "bob", ""]
+    assert standing.player.username == "bob"
+    assert [entry.username for entry in standing.neighbors] == ["alice", ""]
+
+
 async def test_standing_of_an_unknown_player_is_not_found(service: LeaderboardService) -> None:
     with pytest.raises(PlayerNotRankedError):
         await service.standing("arena", Window.DAILY, user_id=404, around=5)
@@ -148,6 +161,7 @@ async def test_page_limits_are_enforced(
         {"user_id": 0},
         {"score": -5},
         {"played_at": NOW + timedelta(hours=1)},
+        {"played_at": NOW - timedelta(days=8)},
         {"played_at": NOW.replace(tzinfo=None)},
     ],
 )
@@ -156,3 +170,48 @@ async def test_invalid_submissions_are_rejected(
 ) -> None:
     with pytest.raises(InvalidRequestError):
         await service.submit_score(submission(**changes))
+
+
+async def test_accepted_match_is_recorded_with_its_best_results(
+    service: LeaderboardService, history: InMemoryMatchHistory
+) -> None:
+    await service.submit_score(submission(match_id="m-1", score=100))
+    await service.submit_score(submission(match_id="m-2", score=50))
+
+    assert len(history.events) == 2
+    assert len(history.best) == 3  # daily, weekly and all-time of one player
+    page = await service.top("arena", Window.DAILY, limit=10, offset=0)
+    assert [entry.score for entry in page.entries] == [100]
+
+
+async def test_replay_is_recorded_once_and_conflict_not_at_all(
+    service: LeaderboardService, history: InMemoryMatchHistory
+) -> None:
+    await service.submit_score(submission(match_id="m-1", score=100))
+    await service.submit_score(submission(match_id="m-1", score=100))
+    with pytest.raises(IdempotencyConflictError):
+        await service.submit_score(submission(match_id="m-1", score=999))
+
+    assert [event.score for event in history.events.values()] == [100]
+
+
+async def test_history_lists_the_latest_matches_of_the_window(
+    service: LeaderboardService, history: InMemoryMatchHistory
+) -> None:
+    for days_ago in range(3):
+        played_at = NOW - timedelta(days=days_ago)
+        await service.submit_score(submission(match_id=f"m-{days_ago}", played_at=played_at))
+    # Recorded long ago, before the 7-day limit on new results: outside the 30-day window.
+    old = submission(match_id="m-old", played_at=NOW - timedelta(days=40))
+    await history.record(old, [])
+
+    matches = await service.history("arena", user_id=1, limit=2)
+
+    assert [match.match_id for match in matches] == ["m-0", "m-1"]
+    assert "m-old" not in [match.match_id for match in await service.history("arena", 1, 50)]
+
+
+@pytest.mark.parametrize("limit", [0, 51])
+async def test_history_limit_is_enforced(service: LeaderboardService, limit: int) -> None:
+    with pytest.raises(InvalidRequestError):
+        await service.history("arena", user_id=1, limit=limit)

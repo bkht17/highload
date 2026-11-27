@@ -36,11 +36,21 @@ class SubmitResult:
 
 @dataclass(frozen=True, slots=True)
 class RankedEntry:
-    """One row of a leaderboard. `rank` starts at 1."""
+    """One row of a leaderboard. `rank` starts at 1; `username` is empty for an unknown player."""
 
     rank: int
     user_id: int
     score: int
+    username: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class MatchRecord:
+    """One accepted match in a player's history."""
+
+    match_id: str
+    score: int
+    played_at: datetime
 
 
 @dataclass(frozen=True, slots=True)

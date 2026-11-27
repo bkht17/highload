@@ -22,6 +22,16 @@ class Settings:
     # budget, so a dead Redis is reported as UNAVAILABLE rather than as a generic timeout.
     redis_timeout: float = 0.08
     redis_max_connections: int = 50
+    # Writes go to the primary, reads to the replica; both through PgBouncer. Without a replica
+    # URL the service reads from the primary.
+    database_url: str = "postgresql://leaderboard:leaderboard@localhost:6442/leaderboard"
+    database_replica_url: str | None = None
+    # Same reasoning as the Redis timeout: a query of this workload takes about a millisecond,
+    # and 80 ms still ends inside the 100 ms request budget.
+    database_timeout: float = 0.08
+    # Connections per pool and process. PgBouncer multiplexes all processes onto its own,
+    # smaller pool of server connections.
+    database_pool_size: int = 20
     idempotency_ttl: timedelta = timedelta(days=1)
     game_epoch: datetime = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -37,6 +47,10 @@ class Settings:
             redis_max_connections=int(
                 env.get("REDIS_MAX_CONNECTIONS", defaults.redis_max_connections)
             ),
+            database_url=env.get("DATABASE_URL", defaults.database_url),
+            database_replica_url=env.get("DATABASE_REPLICA_URL", defaults.database_replica_url),
+            database_timeout=float(env.get("DATABASE_TIMEOUT_SECONDS", defaults.database_timeout)),
+            database_pool_size=int(env.get("DATABASE_POOL_SIZE", defaults.database_pool_size)),
             idempotency_ttl=timedelta(
                 seconds=int(
                     env.get("IDEMPOTENCY_TTL_SECONDS", defaults.idempotency_ttl.total_seconds())

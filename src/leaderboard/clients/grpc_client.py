@@ -6,10 +6,18 @@ import grpc
 from google.protobuf.message import Message
 
 from leaderboard.clients.retry import Retrier, RetryPolicy
-from leaderboard.domain import PlayerStanding, ScoreSubmission, SubmitResult, TopPage, Window
+from leaderboard.domain import (
+    MatchRecord,
+    PlayerStanding,
+    ScoreSubmission,
+    SubmitResult,
+    TopPage,
+    Window,
+)
 from leaderboard.transport.grpc_mapping import (
     ERROR_BY_STATUS,
     WINDOW_TO_PROTO,
+    history_from_proto,
     standing_from_proto,
     submission_to_proto,
     top_page_from_proto,
@@ -49,6 +57,10 @@ class GrpcLeaderboardClient:
             game_id=game_id, window=WINDOW_TO_PROTO[window], user_id=user_id, around=around
         )
         return standing_from_proto(await self._call(self._stub.GetPlayerStanding, request))
+
+    async def history(self, game_id: str, user_id: int, limit: int) -> list[MatchRecord]:
+        request = pb.GetMatchHistoryRequest(game_id=game_id, user_id=user_id, limit=limit)
+        return history_from_proto(await self._call(self._stub.GetMatchHistory, request))
 
     async def close(self) -> None:
         await self._channel.close()

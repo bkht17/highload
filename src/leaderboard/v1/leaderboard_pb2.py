@@ -25,15 +25,15 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n leaderboard/v1/leaderboard.proto\x12\x0eleaderboard.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x86\x01\n\x12SubmitScoreRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12\x10\n\x08match_id\x18\x02 \x01(\t\x12\x0f\n\x07user_id\x18\x03 \x01(\x03\x12\r\n\x05score\x18\x04 \x01(\x03\x12-\n\tplayed_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"\'\n\x13SubmitScoreResponse\x12\x10\n\x08replayed\x18\x01 \x01(\x08\"v\n\rGetTopRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12&\n\x06window\x18\x02 \x01(\x0e\x32\x16.leaderboard.v1.Window\x12\x12\n\x05limit\x18\x03 \x01(\rH\x00\x88\x01\x01\x12\x0e\n\x06offset\x18\x04 \x01(\rB\x08\n\x06_limit\"@\n\x10LeaderboardEntry\x12\x0c\n\x04rank\x18\x01 \x01(\x04\x12\x0f\n\x07user_id\x18\x02 \x01(\x03\x12\r\n\x05score\x18\x03 \x01(\x03\"S\n\x0eGetTopResponse\x12\x0e\n\x06period\x18\x01 \x01(\t\x12\x31\n\x07\x65ntries\x18\x02 \x03(\x0b\x32 .leaderboard.v1.LeaderboardEntry\"\x84\x01\n\x18GetPlayerStandingRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12&\n\x06window\x18\x02 \x01(\x0e\x32\x16.leaderboard.v1.Window\x12\x0f\n\x07user_id\x18\x03 \x01(\x03\x12\x13\n\x06\x61round\x18\x04 \x01(\rH\x00\x88\x01\x01\x42\t\n\x07_around\"\x92\x01\n\x19GetPlayerStandingResponse\x12\x0e\n\x06period\x18\x01 \x01(\t\x12\x30\n\x06player\x18\x02 \x01(\x0b\x32 .leaderboard.v1.LeaderboardEntry\x12\x33\n\tneighbors\x18\x03 \x03(\x0b\x32 .leaderboard.v1.LeaderboardEntry*Z\n\x06Window\x12\x16\n\x12WINDOW_UNSPECIFIED\x10\x00\x12\x10\n\x0cWINDOW_DAILY\x10\x01\x12\x11\n\rWINDOW_WEEKLY\x10\x02\x12\x13\n\x0fWINDOW_ALL_TIME\x10\x03\x32\x9f\x02\n\x12LeaderboardService\x12V\n\x0bSubmitScore\x12\".leaderboard.v1.SubmitScoreRequest\x1a#.leaderboard.v1.SubmitScoreResponse\x12G\n\x06GetTop\x12\x1d.leaderboard.v1.GetTopRequest\x1a\x1e.leaderboard.v1.GetTopResponse\x12h\n\x11GetPlayerStanding\x12(.leaderboard.v1.GetPlayerStandingRequest\x1a).leaderboard.v1.GetPlayerStandingResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n leaderboard/v1/leaderboard.proto\x12\x0eleaderboard.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x86\x01\n\x12SubmitScoreRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12\x10\n\x08match_id\x18\x02 \x01(\t\x12\x0f\n\x07user_id\x18\x03 \x01(\x03\x12\r\n\x05score\x18\x04 \x01(\x03\x12-\n\tplayed_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"\'\n\x13SubmitScoreResponse\x12\x10\n\x08replayed\x18\x01 \x01(\x08\"v\n\rGetTopRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12&\n\x06window\x18\x02 \x01(\x0e\x32\x16.leaderboard.v1.Window\x12\x12\n\x05limit\x18\x03 \x01(\rH\x00\x88\x01\x01\x12\x0e\n\x06offset\x18\x04 \x01(\rB\x08\n\x06_limit\"R\n\x10LeaderboardEntry\x12\x0c\n\x04rank\x18\x01 \x01(\x04\x12\x0f\n\x07user_id\x18\x02 \x01(\x03\x12\r\n\x05score\x18\x03 \x01(\x03\x12\x10\n\x08username\x18\x04 \x01(\t\"S\n\x0eGetTopResponse\x12\x0e\n\x06period\x18\x01 \x01(\t\x12\x31\n\x07\x65ntries\x18\x02 \x03(\x0b\x32 .leaderboard.v1.LeaderboardEntry\"\x84\x01\n\x18GetPlayerStandingRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12&\n\x06window\x18\x02 \x01(\x0e\x32\x16.leaderboard.v1.Window\x12\x0f\n\x07user_id\x18\x03 \x01(\x03\x12\x13\n\x06\x61round\x18\x04 \x01(\rH\x00\x88\x01\x01\x42\t\n\x07_around\"\x92\x01\n\x19GetPlayerStandingResponse\x12\x0e\n\x06period\x18\x01 \x01(\t\x12\x30\n\x06player\x18\x02 \x01(\x0b\x32 .leaderboard.v1.LeaderboardEntry\x12\x33\n\tneighbors\x18\x03 \x03(\x0b\x32 .leaderboard.v1.LeaderboardEntry\"X\n\x16GetMatchHistoryRequest\x12\x0f\n\x07game_id\x18\x01 \x01(\t\x12\x0f\n\x07user_id\x18\x02 \x01(\x03\x12\x12\n\x05limit\x18\x03 \x01(\rH\x00\x88\x01\x01\x42\x08\n\x06_limit\"]\n\x0bMatchRecord\x12\x10\n\x08match_id\x18\x01 \x01(\t\x12\r\n\x05score\x18\x02 \x01(\x03\x12-\n\tplayed_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"G\n\x17GetMatchHistoryResponse\x12,\n\x07matches\x18\x01 \x03(\x0b\x32\x1b.leaderboard.v1.MatchRecord*Z\n\x06Window\x12\x16\n\x12WINDOW_UNSPECIFIED\x10\x00\x12\x10\n\x0cWINDOW_DAILY\x10\x01\x12\x11\n\rWINDOW_WEEKLY\x10\x02\x12\x13\n\x0fWINDOW_ALL_TIME\x10\x03\x32\x83\x03\n\x12LeaderboardService\x12V\n\x0bSubmitScore\x12\".leaderboard.v1.SubmitScoreRequest\x1a#.leaderboard.v1.SubmitScoreResponse\x12G\n\x06GetTop\x12\x1d.leaderboard.v1.GetTopRequest\x1a\x1e.leaderboard.v1.GetTopResponse\x12h\n\x11GetPlayerStanding\x12(.leaderboard.v1.GetPlayerStandingRequest\x1a).leaderboard.v1.GetPlayerStandingResponse\x12\x62\n\x0fGetMatchHistory\x12&.leaderboard.v1.GetMatchHistoryRequest\x1a\'.leaderboard.v1.GetMatchHistoryResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'leaderboard.v1.leaderboard_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_WINDOW']._serialized_start=818
-  _globals['_WINDOW']._serialized_end=908
+  _globals['_WINDOW']._serialized_start=1094
+  _globals['_WINDOW']._serialized_end=1184
   _globals['_SUBMITSCOREREQUEST']._serialized_start=86
   _globals['_SUBMITSCOREREQUEST']._serialized_end=220
   _globals['_SUBMITSCORERESPONSE']._serialized_start=222
@@ -41,13 +41,19 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_GETTOPREQUEST']._serialized_start=263
   _globals['_GETTOPREQUEST']._serialized_end=381
   _globals['_LEADERBOARDENTRY']._serialized_start=383
-  _globals['_LEADERBOARDENTRY']._serialized_end=447
-  _globals['_GETTOPRESPONSE']._serialized_start=449
-  _globals['_GETTOPRESPONSE']._serialized_end=532
-  _globals['_GETPLAYERSTANDINGREQUEST']._serialized_start=535
-  _globals['_GETPLAYERSTANDINGREQUEST']._serialized_end=667
-  _globals['_GETPLAYERSTANDINGRESPONSE']._serialized_start=670
-  _globals['_GETPLAYERSTANDINGRESPONSE']._serialized_end=816
-  _globals['_LEADERBOARDSERVICE']._serialized_start=911
-  _globals['_LEADERBOARDSERVICE']._serialized_end=1198
+  _globals['_LEADERBOARDENTRY']._serialized_end=465
+  _globals['_GETTOPRESPONSE']._serialized_start=467
+  _globals['_GETTOPRESPONSE']._serialized_end=550
+  _globals['_GETPLAYERSTANDINGREQUEST']._serialized_start=553
+  _globals['_GETPLAYERSTANDINGREQUEST']._serialized_end=685
+  _globals['_GETPLAYERSTANDINGRESPONSE']._serialized_start=688
+  _globals['_GETPLAYERSTANDINGRESPONSE']._serialized_end=834
+  _globals['_GETMATCHHISTORYREQUEST']._serialized_start=836
+  _globals['_GETMATCHHISTORYREQUEST']._serialized_end=924
+  _globals['_MATCHRECORD']._serialized_start=926
+  _globals['_MATCHRECORD']._serialized_end=1019
+  _globals['_GETMATCHHISTORYRESPONSE']._serialized_start=1021
+  _globals['_GETMATCHHISTORYRESPONSE']._serialized_end=1092
+  _globals['_LEADERBOARDSERVICE']._serialized_start=1187
+  _globals['_LEADERBOARDSERVICE']._serialized_end=1574
 # @@protoc_insertion_point(module_scope)

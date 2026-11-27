@@ -7,13 +7,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import grpc
-from redis.exceptions import RedisError
 
 from leaderboard.config import Settings
 from leaderboard.domain import LeaderboardError
-from leaderboard.service import DEFAULT_NEIGHBORS, DEFAULT_PAGE_SIZE, LeaderboardService
+from leaderboard.service import (
+    DEFAULT_HISTORY_SIZE,
+    DEFAULT_NEIGHBORS,
+    DEFAULT_PAGE_SIZE,
+    LeaderboardService,
+)
 from leaderboard.transport.grpc_mapping import (
     STATUS_BY_ERROR,
+    history_to_proto,
     standing_to_proto,
     submission_from_proto,
     top_page_to_proto,
@@ -21,7 +26,7 @@ from leaderboard.transport.grpc_mapping import (
 )
 from leaderboard.v1 import leaderboard_pb2 as pb
 from leaderboard.v1 import leaderboard_pb2_grpc as pb_grpc
-from leaderboard.wiring import open_service
+from leaderboard.wiring import STORAGE_ERRORS, open_service
 
 logger = logging.getLogger(__name__)
 SHUTDOWN_GRACE_SECONDS = 5
@@ -59,6 +64,14 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
             )
         return standing_to_proto(standing)
 
+    async def GetMatchHistory(  # noqa: N802
+        self, request: pb.GetMatchHistoryRequest, context: grpc.aio.ServicerContext
+    ) -> pb.GetMatchHistoryResponse:
+        async with self._guard(context):
+            limit = request.limit if request.HasField("limit") else DEFAULT_HISTORY_SIZE
+            matches = await self._service.history(request.game_id, request.user_id, limit)
+        return history_to_proto(matches)
+
     @asynccontextmanager
     async def _guard(self, context: grpc.aio.ServicerContext) -> AsyncIterator[None]:
         """Applies the time budget and turns domain/storage errors into gRPC status codes."""
@@ -69,7 +82,7 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "request budget exhausted")
         except LeaderboardError as error:
             await context.abort(STATUS_BY_ERROR[type(error)], str(error))
-        except RedisError:
+        except STORAGE_ERRORS:
             logger.exception("storage error")
             await context.abort(grpc.StatusCode.UNAVAILABLE, "storage is temporarily unavailable")
 

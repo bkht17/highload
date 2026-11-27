@@ -8,6 +8,7 @@ from leaderboard.domain import (
     IdempotencyConflictError,
     InvalidRequestError,
     LeaderboardError,
+    MatchRecord,
     PlayerNotRankedError,
     PlayerStanding,
     RankedEntry,
@@ -65,11 +66,15 @@ def submission_to_proto(submission: ScoreSubmission) -> pb.SubmitScoreRequest:
 
 
 def entry_to_proto(entry: RankedEntry) -> pb.LeaderboardEntry:
-    return pb.LeaderboardEntry(rank=entry.rank, user_id=entry.user_id, score=entry.score)
+    return pb.LeaderboardEntry(
+        rank=entry.rank, user_id=entry.user_id, score=entry.score, username=entry.username
+    )
 
 
 def entry_from_proto(message: pb.LeaderboardEntry) -> RankedEntry:
-    return RankedEntry(rank=message.rank, user_id=message.user_id, score=message.score)
+    return RankedEntry(
+        rank=message.rank, user_id=message.user_id, score=message.score, username=message.username
+    )
 
 
 def top_page_to_proto(page: TopPage) -> pb.GetTopResponse:
@@ -96,3 +101,25 @@ def standing_from_proto(message: pb.GetPlayerStandingResponse) -> PlayerStanding
         player=entry_from_proto(message.player),
         neighbors=[entry_from_proto(entry) for entry in message.neighbors],
     )
+
+
+def match_to_proto(match: MatchRecord) -> pb.MatchRecord:
+    message = pb.MatchRecord(match_id=match.match_id, score=match.score)
+    message.played_at.FromDatetime(match.played_at)
+    return message
+
+
+def match_from_proto(message: pb.MatchRecord) -> MatchRecord:
+    return MatchRecord(
+        match_id=message.match_id,
+        score=message.score,
+        played_at=message.played_at.ToDatetime(tzinfo=UTC),
+    )
+
+
+def history_to_proto(matches: list[MatchRecord]) -> pb.GetMatchHistoryResponse:
+    return pb.GetMatchHistoryResponse(matches=[match_to_proto(match) for match in matches])
+
+
+def history_from_proto(message: pb.GetMatchHistoryResponse) -> list[MatchRecord]:
+    return [match_from_proto(match) for match in message.matches]

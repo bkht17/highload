@@ -54,14 +54,16 @@ class GetTopRequest(_message.Message):
     def __init__(self, game_id: _Optional[str] = ..., window: _Optional[_Union[Window, str]] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ...) -> None: ...
 
 class LeaderboardEntry(_message.Message):
-    __slots__ = ("rank", "user_id", "score")
+    __slots__ = ("rank", "user_id", "score", "username")
     RANK_FIELD_NUMBER: _ClassVar[int]
     USER_ID_FIELD_NUMBER: _ClassVar[int]
     SCORE_FIELD_NUMBER: _ClassVar[int]
+    USERNAME_FIELD_NUMBER: _ClassVar[int]
     rank: int
     user_id: int
     score: int
-    def __init__(self, rank: _Optional[int] = ..., user_id: _Optional[int] = ..., score: _Optional[int] = ...) -> None: ...
+    username: str
+    def __init__(self, rank: _Optional[int] = ..., user_id: _Optional[int] = ..., score: _Optional[int] = ..., username: _Optional[str] = ...) -> None: ...
 
 class GetTopResponse(_message.Message):
     __slots__ = ("period", "entries")
@@ -92,3 +94,29 @@ class GetPlayerStandingResponse(_message.Message):
     player: LeaderboardEntry
     neighbors: _containers.RepeatedCompositeFieldContainer[LeaderboardEntry]
     def __init__(self, period: _Optional[str] = ..., player: _Optional[_Union[LeaderboardEntry, _Mapping]] = ..., neighbors: _Optional[_Iterable[_Union[LeaderboardEntry, _Mapping]]] = ...) -> None: ...
+
+class GetMatchHistoryRequest(_message.Message):
+    __slots__ = ("game_id", "user_id", "limit")
+    GAME_ID_FIELD_NUMBER: _ClassVar[int]
+    USER_ID_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    game_id: str
+    user_id: int
+    limit: int
+    def __init__(self, game_id: _Optional[str] = ..., user_id: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class MatchRecord(_message.Message):
+    __slots__ = ("match_id", "score", "played_at")
+    MATCH_ID_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    PLAYED_AT_FIELD_NUMBER: _ClassVar[int]
+    match_id: str
+    score: int
+    played_at: _timestamp_pb2.Timestamp
+    def __init__(self, match_id: _Optional[str] = ..., score: _Optional[int] = ..., played_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class GetMatchHistoryResponse(_message.Message):
+    __slots__ = ("matches",)
+    MATCHES_FIELD_NUMBER: _ClassVar[int]
+    matches: _containers.RepeatedCompositeFieldContainer[MatchRecord]
+    def __init__(self, matches: _Optional[_Iterable[_Union[MatchRecord, _Mapping]]] = ...) -> None: ...

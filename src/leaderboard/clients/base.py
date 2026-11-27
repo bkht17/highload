@@ -2,7 +2,14 @@
 
 from typing import Protocol
 
-from leaderboard.domain import PlayerStanding, ScoreSubmission, SubmitResult, TopPage, Window
+from leaderboard.domain import (
+    MatchRecord,
+    PlayerStanding,
+    ScoreSubmission,
+    SubmitResult,
+    TopPage,
+    Window,
+)
 
 
 class LeaderboardClient(Protocol):
@@ -13,5 +20,7 @@ class LeaderboardClient(Protocol):
     async def standing(
         self, game_id: str, window: Window, user_id: int, around: int
     ) -> PlayerStanding: ...
+
+    async def history(self, game_id: str, user_id: int, limit: int) -> list[MatchRecord]: ...
 
     async def close(self) -> None: ...

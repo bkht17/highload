@@ -10,6 +10,7 @@ from leaderboard.domain import (
     IdempotencyConflictError,
     InvalidRequestError,
     LeaderboardError,
+    MatchRecord,
     PlayerNotRankedError,
     PlayerStanding,
     ScoreSubmission,
@@ -18,6 +19,7 @@ from leaderboard.domain import (
     Window,
 )
 from leaderboard.transport.rest_schemas import (
+    HistoryReply,
     StandingReply,
     SubmitScoreBody,
     SubmitScoreReply,
@@ -91,6 +93,12 @@ class RestLeaderboardClient:
             params={"around": around},
         )
         return StandingReply.model_validate_json(response.content).to_domain()
+
+    async def history(self, game_id: str, user_id: int, limit: int) -> list[MatchRecord]:
+        response = await self._send(
+            "GET", f"/v1/games/{game_id}/players/{user_id}/matches", params={"limit": limit}
+        )
+        return HistoryReply.model_validate_json(response.content).to_domain()
 
     async def close(self) -> None:
         await self._http.aclose()
