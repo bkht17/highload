@@ -4,30 +4,30 @@ WHERE game_id = $1 AND user_id = $2 AND played_at >= $3 AND played_at < $4
 ORDER BY played_at DESC
 LIMIT $5
 
-Limit  (cost=117311.11..117311.12 rows=4 width=35) (actual time=2738.741..2782.453 rows=1 loops=1)
-  Buffers: shared hit=256 read=64980
-  I/O Timings: shared read=7040.830
-  ->  Sort  (cost=117311.11..117311.12 rows=4 width=35) (actual time=2624.776..2668.487 rows=1 loops=1)
+Limit  (cost=116134.50..116134.51 rows=4 width=35) (actual time=1100.700..1120.199 rows=3 loops=1)
+  Buffers: shared hit=256 read=63840
+  I/O Timings: shared read=1812.194
+  ->  Sort  (cost=116134.50..116134.51 rows=4 width=35) (actual time=993.842..1013.341 rows=3 loops=1)
         Sort Key: played_at DESC
         Sort Method: quicksort  Memory: 25kB
-        Buffers: shared hit=256 read=64980
-        I/O Timings: shared read=7040.830
-        ->  Gather  (cost=1000.00..117311.07 rows=4 width=35) (actual time=2620.769..2668.364 rows=1 loops=1)
+        Buffers: shared hit=256 read=63840
+        I/O Timings: shared read=1812.194
+        ->  Gather  (cost=1000.00..116134.46 rows=4 width=35) (actual time=992.977..1013.279 rows=3 loops=1)
               Workers Planned: 2
               Workers Launched: 2
-              Buffers: shared hit=256 read=64980
-              I/O Timings: shared read=7040.830
-              ->  Parallel Seq Scan on score_events  (cost=0.00..116310.68 rows=2 width=35) (actual time=1779.060..2564.318 rows=0 loops=3)
-                    Filter: ((played_at >= '2026-10-28 07:07:22.149741+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:12:22.149741+00'::timestamp with time zone) AND (game_id = 'bench'::text) AND (user_id = '249524'::bigint))
-                    Rows Removed by Filter: 2043715
-                    Buffers: shared hit=256 read=64980
-                    I/O Timings: shared read=7040.830
+              Buffers: shared hit=256 read=63840
+              I/O Timings: shared read=1812.194
+              ->  Parallel Seq Scan on score_events  (cost=0.00..115134.06 rows=2 width=35) (actual time=568.214..887.715 rows=1 loops=3)
+                    Filter: ((played_at >= '2026-10-28 18:45:13.661608+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:50:13.661608+00'::timestamp with time zone) AND (game_id = 'bench'::text) AND (user_id = '249524'::bigint))
+                    Rows Removed by Filter: 2039432
+                    Buffers: shared hit=256 read=63840
+                    I/O Timings: shared read=1812.194
 Planning:
-  Buffers: shared hit=30 read=3 dirtied=5
-  I/O Timings: shared read=0.096
-Planning Time: 0.582 ms
+  Buffers: shared hit=37 read=4 dirtied=5
+  I/O Timings: shared read=1.010
+Planning Time: 1.719 ms
 JIT:
   Functions: 13
   Options: Inlining false, Optimization false, Expressions true, Deforming true
-  Timing: Generation 30.789 ms (Deform 5.645 ms), Inlining 0.000 ms, Optimization 14.585 ms, Emission 179.924 ms, Total 225.298 ms
-Execution Time: 2807.697 ms
+  Timing: Generation 18.051 ms (Deform 1.826 ms), Inlining 0.000 ms, Optimization 18.436 ms, Emission 191.744 ms, Total 228.231 ms
+Execution Time: 1131.349 ms

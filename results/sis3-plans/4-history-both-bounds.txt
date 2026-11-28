@@ -4,135 +4,135 @@ WHERE game_id = $1 AND user_id = $2 AND played_at >= $3 AND played_at < $4
 ORDER BY played_at DESC
 LIMIT $5
 
-Limit  (cost=12.94..173.54 rows=20 width=35) (actual time=1.328..8.463 rows=3 loops=1)
-  Buffers: shared hit=43 read=53
-  I/O Timings: shared read=8.159
-  ->  Append  (cost=12.94..261.87 rows=31 width=35) (actual time=1.327..8.461 rows=3 loops=1)
-        Buffers: shared hit=43 read=53
-        I/O Timings: shared read=8.159
-        ->  Index Scan using score_events_20261127_game_id_user_id_played_at_idx on score_events_20261127 score_events_31  (cost=0.42..8.44 rows=1 width=35) (actual time=0.917..0.917 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+Limit  (cost=12.95..173.54 rows=20 width=35) (actual time=2.471..10.662 rows=3 loops=1)
+  Buffers: shared hit=31 read=65
+  I/O Timings: shared read=10.093
+  ->  Append  (cost=12.95..261.87 rows=31 width=35) (actual time=2.471..10.661 rows=3 loops=1)
+        Buffers: shared hit=31 read=65
+        I/O Timings: shared read=10.093
+        ->  Index Scan using score_events_20261127_game_id_user_id_played_at_idx on score_events_20261127 score_events_31  (cost=0.42..8.45 rows=1 width=34) (actual time=0.528..0.528 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.907
-        ->  Index Scan using score_events_20261126_game_id_user_id_played_at_idx on score_events_20261126 score_events_30  (cost=0.42..8.44 rows=1 width=35) (actual time=0.195..0.195 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.517
+        ->  Index Scan using score_events_20261126_game_id_user_id_played_at_idx on score_events_20261126 score_events_30  (cost=0.42..8.44 rows=1 width=35) (actual time=0.528..0.528 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.185
-        ->  Index Scan using score_events_20261125_game_id_user_id_played_at_idx on score_events_20261125 score_events_29  (cost=0.42..8.44 rows=1 width=35) (actual time=0.214..0.215 rows=1 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=2
-              I/O Timings: shared read=0.197
-        ->  Index Scan using score_events_20261124_game_id_user_id_played_at_idx on score_events_20261124 score_events_28  (cost=0.42..8.44 rows=1 width=35) (actual time=0.158..0.158 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.150
-        ->  Index Scan using score_events_20261123_game_id_user_id_played_at_idx on score_events_20261123 score_events_27  (cost=0.42..8.44 rows=1 width=35) (actual time=0.352..0.352 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.513
+        ->  Index Scan using score_events_20261125_game_id_user_id_played_at_idx on score_events_20261125 score_events_29  (cost=0.42..8.44 rows=1 width=35) (actual time=0.310..0.310 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.343
-        ->  Index Scan using score_events_20261122_game_id_user_id_played_at_idx on score_events_20261122 score_events_26  (cost=0.42..8.44 rows=1 width=35) (actual time=0.337..0.337 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.298
+        ->  Index Scan using score_events_20261124_game_id_user_id_played_at_idx on score_events_20261124 score_events_28  (cost=0.42..8.44 rows=1 width=35) (actual time=0.277..0.277 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.321
-        ->  Index Scan using score_events_20261121_game_id_user_id_played_at_idx on score_events_20261121 score_events_25  (cost=0.42..8.44 rows=1 width=35) (actual time=0.164..0.164 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.151
-        ->  Index Scan using score_events_20261120_game_id_user_id_played_at_idx on score_events_20261120 score_events_24  (cost=0.42..8.44 rows=1 width=35) (actual time=0.332..0.332 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.319
-        ->  Index Scan using score_events_20261119_game_id_user_id_played_at_idx on score_events_20261119 score_events_23  (cost=0.42..8.44 rows=1 width=35) (actual time=0.194..0.194 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.185
-        ->  Index Scan using score_events_20261118_game_id_user_id_played_at_idx on score_events_20261118 score_events_22  (cost=0.42..8.44 rows=1 width=35) (actual time=0.223..0.223 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.215
-        ->  Index Scan using score_events_20261117_game_id_user_id_played_at_idx on score_events_20261117 score_events_21  (cost=0.42..8.44 rows=1 width=35) (actual time=0.175..0.175 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.168
-        ->  Index Scan using score_events_20261116_game_id_user_id_played_at_idx on score_events_20261116 score_events_20  (cost=0.42..8.44 rows=1 width=35) (actual time=0.177..0.177 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.168
-        ->  Index Scan using score_events_20261115_game_id_user_id_played_at_idx on score_events_20261115 score_events_19  (cost=0.42..8.44 rows=1 width=35) (actual time=0.209..0.209 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.199
-        ->  Index Scan using score_events_20261114_game_id_user_id_played_at_idx on score_events_20261114 score_events_18  (cost=0.42..8.44 rows=1 width=35) (actual time=0.212..0.212 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.206
-        ->  Index Scan using score_events_20261113_game_id_user_id_played_at_idx on score_events_20261113 score_events_17  (cost=0.42..8.44 rows=1 width=35) (actual time=0.222..0.222 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.214
-        ->  Index Scan using score_events_20261112_game_id_user_id_played_at_idx on score_events_20261112 score_events_16  (cost=0.42..8.44 rows=1 width=35) (actual time=0.216..0.216 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.266
+        ->  Index Scan using score_events_20261123_game_id_user_id_played_at_idx on score_events_20261123 score_events_27  (cost=0.42..8.44 rows=1 width=35) (actual time=0.219..0.219 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
               I/O Timings: shared read=0.208
-        ->  Index Scan using score_events_20261111_game_id_user_id_played_at_idx on score_events_20261111 score_events_15  (cost=0.42..8.44 rows=1 width=35) (actual time=0.294..0.294 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+        ->  Index Scan using score_events_20261122_game_id_user_id_played_at_idx on score_events_20261122 score_events_26  (cost=0.42..8.44 rows=1 width=35) (actual time=0.193..0.193 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.286
-        ->  Index Scan using score_events_20261110_game_id_user_id_played_at_idx on score_events_20261110 score_events_14  (cost=0.42..8.44 rows=1 width=35) (actual time=0.184..0.184 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.176
-        ->  Index Scan using score_events_20261109_game_id_user_id_played_at_idx on score_events_20261109 score_events_13  (cost=0.42..8.44 rows=1 width=35) (actual time=0.589..0.590 rows=1 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.180
+        ->  Index Scan using score_events_20261121_game_id_user_id_played_at_idx on score_events_20261121 score_events_25  (cost=0.42..8.44 rows=1 width=35) (actual time=0.214..0.214 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.205
+        ->  Index Scan using score_events_20261120_game_id_user_id_played_at_idx on score_events_20261120 score_events_24  (cost=0.42..8.44 rows=1 width=35) (actual time=0.200..0.200 rows=1 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=3
-              I/O Timings: shared read=0.580
-        ->  Index Scan using score_events_20261108_game_id_user_id_played_at_idx on score_events_20261108 score_events_12  (cost=0.42..8.44 rows=1 width=35) (actual time=0.173..0.174 rows=1 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=2
-              I/O Timings: shared read=0.159
-        ->  Index Scan using score_events_20261107_game_id_user_id_played_at_idx on score_events_20261107 score_events_11  (cost=0.42..8.44 rows=1 width=35) (actual time=0.371..0.371 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.187
+        ->  Index Scan using score_events_20261119_game_id_user_id_played_at_idx on score_events_20261119 score_events_23  (cost=0.42..8.44 rows=1 width=35) (actual time=0.210..0.210 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.361
-        ->  Index Scan using score_events_20261106_game_id_user_id_played_at_idx on score_events_20261106 score_events_10  (cost=0.42..8.44 rows=1 width=35) (actual time=0.202..0.202 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.200
+        ->  Index Scan using score_events_20261118_game_id_user_id_played_at_idx on score_events_20261118 score_events_22  (cost=0.42..8.44 rows=1 width=35) (actual time=0.252..0.252 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.194
-        ->  Index Scan using score_events_20261105_game_id_user_id_played_at_idx on score_events_20261105 score_events_9  (cost=0.42..8.44 rows=1 width=35) (actual time=0.169..0.169 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.162
-        ->  Index Scan using score_events_20261104_game_id_user_id_played_at_idx on score_events_20261104 score_events_8  (cost=0.42..8.44 rows=1 width=35) (actual time=0.154..0.154 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.145
-        ->  Index Scan using score_events_20261103_game_id_user_id_played_at_idx on score_events_20261103 score_events_7  (cost=0.42..8.44 rows=1 width=35) (actual time=0.350..0.350 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.240
+        ->  Index Scan using score_events_20261117_game_id_user_id_played_at_idx on score_events_20261117 score_events_21  (cost=0.42..8.44 rows=1 width=35) (actual time=0.223..0.223 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.343
-        ->  Index Scan using score_events_20261102_game_id_user_id_played_at_idx on score_events_20261102 score_events_6  (cost=0.42..8.44 rows=1 width=35) (actual time=0.545..0.545 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.212
+        ->  Index Scan using score_events_20261116_game_id_user_id_played_at_idx on score_events_20261116 score_events_20  (cost=0.42..8.44 rows=1 width=35) (actual time=0.226..0.227 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.537
-        ->  Index Scan using score_events_20261101_game_id_user_id_played_at_idx on score_events_20261101 score_events_5  (cost=0.42..8.44 rows=1 width=35) (actual time=0.194..0.194 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.185
-        ->  Index Scan using score_events_20261031_game_id_user_id_played_at_idx on score_events_20261031 score_events_4  (cost=0.42..8.44 rows=1 width=35) (actual time=0.349..0.349 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.216
+        ->  Index Scan using score_events_20261115_game_id_user_id_played_at_idx on score_events_20261115 score_events_19  (cost=0.42..8.44 rows=1 width=35) (actual time=0.314..0.314 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.340
-        ->  Index Scan using score_events_20261030_game_id_user_id_played_at_idx on score_events_20261030 score_events_3  (cost=0.42..8.44 rows=1 width=35) (actual time=0.207..0.208 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.304
+        ->  Index Scan using score_events_20261114_game_id_user_id_played_at_idx on score_events_20261114 score_events_18  (cost=0.42..8.44 rows=1 width=35) (actual time=0.495..0.495 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.199
-        ->  Index Scan using score_events_20261029_game_id_user_id_played_at_idx on score_events_20261029 score_events_2  (cost=0.42..8.44 rows=1 width=35) (actual time=0.196..0.196 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
+              I/O Timings: shared read=0.479
+        ->  Index Scan using score_events_20261113_game_id_user_id_played_at_idx on score_events_20261113 score_events_17  (cost=0.42..8.44 rows=1 width=35) (actual time=0.881..0.881 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
               Buffers: shared hit=1 read=2
-              I/O Timings: shared read=0.188
-        ->  Index Scan using score_events_20261028_game_id_user_id_played_at_idx on score_events_20261028 score_events_1  (cost=0.42..8.44 rows=1 width=35) (actual time=0.176..0.176 rows=0 loops=1)
-              Index Cond: ((game_id = 'bench'::text) AND (user_id = '703595'::bigint) AND (played_at >= '2026-10-28 07:15:32.239838+00'::timestamp with time zone) AND (played_at < '2026-11-27 07:20:32.239838+00'::timestamp with time zone))
-              Buffers: shared hit=2 read=1
-              I/O Timings: shared read=0.169
-Planning Time: 0.686 ms
-Execution Time: 8.663 ms
+              I/O Timings: shared read=0.854
+        ->  Index Scan using score_events_20261112_game_id_user_id_played_at_idx on score_events_20261112 score_events_16  (cost=0.42..8.44 rows=1 width=35) (actual time=0.381..0.382 rows=1 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=3
+              I/O Timings: shared read=0.290
+        ->  Index Scan using score_events_20261111_game_id_user_id_played_at_idx on score_events_20261111 score_events_15  (cost=0.42..8.44 rows=1 width=35) (actual time=0.358..0.359 rows=1 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=3
+              I/O Timings: shared read=0.337
+        ->  Index Scan using score_events_20261110_game_id_user_id_played_at_idx on score_events_20261110 score_events_14  (cost=0.42..8.44 rows=1 width=35) (actual time=0.284..0.284 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.264
+        ->  Index Scan using score_events_20261109_game_id_user_id_played_at_idx on score_events_20261109 score_events_13  (cost=0.42..8.44 rows=1 width=35) (actual time=0.241..0.241 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.227
+        ->  Index Scan using score_events_20261108_game_id_user_id_played_at_idx on score_events_20261108 score_events_12  (cost=0.42..8.44 rows=1 width=35) (actual time=0.319..0.319 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.304
+        ->  Index Scan using score_events_20261107_game_id_user_id_played_at_idx on score_events_20261107 score_events_11  (cost=0.42..8.44 rows=1 width=35) (actual time=0.294..0.294 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.275
+        ->  Index Scan using score_events_20261106_game_id_user_id_played_at_idx on score_events_20261106 score_events_10  (cost=0.42..8.44 rows=1 width=35) (actual time=0.252..0.252 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.236
+        ->  Index Scan using score_events_20261105_game_id_user_id_played_at_idx on score_events_20261105 score_events_9  (cost=0.42..8.44 rows=1 width=35) (actual time=0.336..0.337 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.321
+        ->  Index Scan using score_events_20261104_game_id_user_id_played_at_idx on score_events_20261104 score_events_8  (cost=0.42..8.44 rows=1 width=35) (actual time=0.393..0.393 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.374
+        ->  Index Scan using score_events_20261103_game_id_user_id_played_at_idx on score_events_20261103 score_events_7  (cost=0.42..8.44 rows=1 width=35) (actual time=0.726..0.726 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.710
+        ->  Index Scan using score_events_20261102_game_id_user_id_played_at_idx on score_events_20261102 score_events_6  (cost=0.42..8.44 rows=1 width=35) (actual time=0.541..0.541 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.526
+        ->  Index Scan using score_events_20261101_game_id_user_id_played_at_idx on score_events_20261101 score_events_5  (cost=0.42..8.44 rows=1 width=35) (actual time=0.264..0.264 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.250
+        ->  Index Scan using score_events_20261031_game_id_user_id_played_at_idx on score_events_20261031 score_events_4  (cost=0.42..8.44 rows=1 width=35) (actual time=0.247..0.247 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.232
+        ->  Index Scan using score_events_20261030_game_id_user_id_played_at_idx on score_events_20261030 score_events_3  (cost=0.42..8.44 rows=1 width=35) (actual time=0.257..0.257 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.227
+        ->  Index Scan using score_events_20261029_game_id_user_id_played_at_idx on score_events_20261029 score_events_2  (cost=0.42..8.44 rows=1 width=35) (actual time=0.410..0.410 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.396
+        ->  Index Scan using score_events_20261028_game_id_user_id_played_at_idx on score_events_20261028 score_events_1  (cost=0.42..8.44 rows=1 width=35) (actual time=0.267..0.267 rows=0 loops=1)
+              Index Cond: ((game_id = 'bench'::text) AND (user_id = '971238'::bigint) AND (played_at >= '2026-10-28 18:54:16.782259+00'::timestamp with time zone) AND (played_at < '2026-11-27 18:59:16.782259+00'::timestamp with time zone))
+              Buffers: shared hit=1 read=2
+              I/O Timings: shared read=0.244
+Planning Time: 0.711 ms
+Execution Time: 10.890 ms
