@@ -11,8 +11,8 @@ from asyncpg import Pool
 from leaderboard.domain import MatchRecord, ScoreSubmission
 from leaderboard.periods import Period
 
-# How far ahead daily partitions exist: a week of headroom for the daily job that creates them
-# in production. Start-up creates them too.
+# How far ahead daily partitions exist. Start-up creates them and PartitionMaintainer
+# (partitions.py) moves the window forward every hour, so a week is headroom for failed attempts.
 PARTITIONS_AHEAD = timedelta(days=7)
 # Creating a month of partitions is DDL, far slower than the per-query budget of the pool.
 PARTITION_DDL_TIMEOUT_SECONDS = 30.0

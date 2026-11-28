@@ -8,17 +8,19 @@ import json
 import os
 import uuid
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import date, timedelta
 
 import asyncpg
 import pytest
 
 from leaderboard.domain import Window
 from leaderboard.history import RECENT_SQL, PostgresMatchHistory
+from leaderboard.partitions import PartitionMaintainer
 from leaderboard.periods import Period, PeriodResolver
 from leaderboard.players import PostgresPlayerDirectory
 from leaderboard.ranking import TieBreakEncoder
-from tests.conftest import NOW, submission
+from leaderboard.wiring import STORAGE_ERRORS
+from tests.conftest import NOW, FixedClock, submission
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(DATABASE_URL is None, reason="TEST_DATABASE_URL is not set")
@@ -98,6 +100,29 @@ async def test_history_query_reads_only_the_partitions_of_the_window(
     assert scanned == expected
 
 
+async def test_match_after_the_last_prepared_day_is_stored_once_maintenance_ran(
+    history: PostgresMatchHistory, pool: asyncpg.Pool, game_id: str
+) -> None:
+    # Far beyond every partition the service or the other tests create; dropped at the end.
+    later = NOW + timedelta(days=3650)
+    days = [later.date() + timedelta(days=offset) for offset in range(-7, 8)]
+    await _drop_partitions(pool, days)
+    match = submission(game_id=game_id, match_id="m-later", played_at=later)
+    try:
+        with pytest.raises(asyncpg.PostgresError, match="no partition"):
+            await history.record(match, [])
+
+        await PartitionMaintainer(history, FixedClock(later), STORAGE_ERRORS).ensure()
+        await history.record(match, [])
+
+        stored = await pool.fetchval(
+            "SELECT count(*) FROM score_events WHERE game_id = $1", game_id
+        )
+        assert stored == 1
+    finally:
+        await _drop_partitions(pool, days)
+
+
 async def test_usernames_of_a_page_come_from_one_query(pool: asyncpg.Pool) -> None:
     first_id = 9_000_000_000 + uuid.uuid4().int % 1_000_000 * 10
     await pool.executemany(
@@ -108,6 +133,11 @@ async def test_usernames_of_a_page_come_from_one_query(pool: asyncpg.Pool) -> No
     names = await PostgresPlayerDirectory(pool).usernames([first_id, first_id + 1, first_id + 2])
 
     assert names == {first_id: "alice", first_id + 1: "bob"}
+
+
+async def _drop_partitions(pool: asyncpg.Pool, days: list[date]) -> None:
+    for day in days:
+        await pool.execute(f"DROP TABLE IF EXISTS score_events_{day:%Y%m%d}")
 
 
 def _relations(plan: object) -> list[str]:

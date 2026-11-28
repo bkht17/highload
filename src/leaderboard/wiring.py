@@ -3,22 +3,23 @@
 Both servers (and the benchmark) build the service through here, so the wiring is not duplicated.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import asyncpg
 from redis.asyncio import BlockingConnectionPool, Redis
 from redis.exceptions import RedisError
 
 from leaderboard.config import Settings
-from leaderboard.history import PARTITIONS_AHEAD, RECENT_SQL, RECORD_SQL, PostgresMatchHistory
+from leaderboard.history import RECENT_SQL, RECORD_SQL, PostgresMatchHistory
 from leaderboard.idempotency import IdempotentScoreWriter
+from leaderboard.partitions import PartitionMaintainer
 from leaderboard.periods import PeriodResolver
 from leaderboard.players import USERNAMES_SQL, PostgresPlayerDirectory
 from leaderboard.ranking import TieBreakEncoder
 from leaderboard.repository import LeaderboardRepository
 from leaderboard.service import (
-    MAX_RESULT_AGE,
     Clock,
     LeaderboardService,
     MatchHistory,
@@ -108,8 +109,16 @@ async def open_service(settings: Settings) -> AsyncIterator[LeaderboardService]:
         ):
             history = PostgresMatchHistory(primary, replica)
             clock = SystemClock()
-            today = clock.now().date()
-            await history.ensure_partitions(today - MAX_RESULT_AGE, today + PARTITIONS_AHEAD)
-            yield build_service(redis, history, PostgresPlayerDirectory(replica), settings, clock)
+            partitions = PartitionMaintainer(history, clock, STORAGE_ERRORS)
+            await partitions.ensure()
+            maintenance = asyncio.create_task(partitions.run())
+            try:
+                yield build_service(
+                    redis, history, PostgresPlayerDirectory(replica), settings, clock
+                )
+            finally:
+                maintenance.cancel()
+                with suppress(asyncio.CancelledError):
+                    await maintenance
     finally:
         await redis.aclose()

@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS best_scores (
 );
 
 -- Creates the daily partitions of score_events from first_day to last_day, both included.
--- Called by every service instance at start-up and, in production, by a daily scheduled job.
+-- Called by every service instance at start-up and then every hour (src/leaderboard/partitions.py).
 CREATE OR REPLACE FUNCTION ensure_score_partitions(first_day date, last_day date)
 RETURNS void
 LANGUAGE plpgsql AS $$
