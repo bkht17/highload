@@ -1,7 +1,7 @@
 [project]
 name = "leaderboard"
-version = "0.3.0"
-description = "Game leaderboard service: gRPC API, Redis rankings, PostgreSQL record (SIS #3)"
+version = "0.4.0"
+description = "Game leaderboard service: gRPC API, Kafka log, Redis rankings, PostgreSQL record (SIS #4)"
 requires-python = ">=3.12"
 dependencies = [
     "grpcio>=1.66",
@@ -11,6 +11,9 @@ dependencies = [
     "redis>=5.1",
     "asyncpg>=0.30",
     "httpx>=0.27",
+    "aiokafka>=0.12",
+    "prometheus-client>=0.21",
+    "grpcio-health-checking>=1.66",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +28,7 @@ dev = [
 [project.scripts]
 leaderboard-grpc = "leaderboard.transport.grpc_server:main"
 leaderboard-rest = "leaderboard.transport.rest_app:main"
+leaderboard-consumer = "leaderboard.consumer:main"
 
 [build-system]
 requires = ["setuptools>=69"]
