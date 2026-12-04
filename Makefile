@@ -9,7 +9,7 @@ DATABASE_REPLICA_URL ?= postgresql://leaderboard:leaderboard@localhost:6442/lead
 PRIMARY_URL := postgresql://leaderboard:leaderboard@localhost:5442/leaderboard
 DB_ENV := DATABASE_URL=$(DATABASE_URL) DATABASE_REPLICA_URL=$(DATABASE_REPLICA_URL)
 
-.PHONY: install proto lint format test test-pg up down db-up migrate bench-redis serve-grpc serve-rest bench bench-native bench-db
+.PHONY: install proto lint format test test-pg up down db-up migrate bench-redis serve-grpc serve-rest bench bench-native bench-db bench-sis4 k8s-cluster k8s-image k8s-up k8s-loadtest k8s-down
 
 install:
 	python3 -m venv .venv
@@ -67,3 +67,39 @@ bench-native:
 # SIS #3: the database before and after each tuning step; needs `make db-up`.
 bench-db:
 	$(PYTHON) bench/run_db_benchmark.py
+
+# SIS #4: caching, the Kafka write path and resilience before and after; needs `make up`.
+bench-sis4:
+	$(PYTHON) bench/run_sis4_benchmark.py
+
+# SIS #4 on Kubernetes (kind = Kubernetes in Docker). metrics-server feeds the HPA with pod CPU;
+# kind's kubelet has a self-signed certificate, hence --kubelet-insecure-tls (local only).
+KIND_CLUSTER := leaderboard
+METRICS_SERVER := https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+
+k8s-cluster:
+	kind create cluster --config deploy/k8s/kind-cluster.yaml
+	kubectl apply -f $(METRICS_SERVER)
+	kubectl -n kube-system patch deployment metrics-server --type=json \
+		-p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+
+k8s-image:
+	docker build -t leaderboard:sis4 .
+	kind load docker-image leaderboard:sis4 --name $(KIND_CLUSTER)
+
+k8s-up: k8s-image
+	kubectl apply -f deploy/k8s/namespace.yaml
+	kubectl -n leaderboard create configmap schema --from-file=db/schema.sql \
+		--dry-run=client -o yaml | kubectl apply -f -
+	kubectl apply -k deploy/k8s
+	for workload in statefulset/postgres statefulset/kafka deployment/redis \
+		deployment/leaderboard-api deployment/redis-updater deployment/pg-writer; do \
+		kubectl -n leaderboard rollout status $$workload --timeout=300s || exit 1; done
+	kubectl -n leaderboard wait --for=condition=complete job/kafka-topics --timeout=300s
+
+# k6 against the NodePort, with the HPA, pod CPU and consumer lag sampled along the way.
+k8s-loadtest:
+	$(PYTHON) bench/run_k8s_loadtest.py
+
+k8s-down:
+	kind delete cluster --name $(KIND_CLUSTER)
