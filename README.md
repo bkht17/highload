@@ -1,513 +1,415 @@
-# Game Leaderboard — SIS #3: Database tuning
+# Game Leaderboard — SIS #4: Scale-out and resilience
 
-The leaderboard of SIS #1 and SIS #2 kept everything in Redis. SIS #3 adds **PostgreSQL** as the
-system of record, designs its schema and indexes for the service's own queries, and tunes it
-with **partitioning, a streaming read replica and connection pooling (PgBouncer)**. Every change
-is measured before and after on the same queries, with `EXPLAIN ANALYZE` of both.
+SIS #4 extends the leaderboard with **asynchronous processing through Kafka**, **caching** and
+**resilience patterns** (rate limiting, timeouts, retries with backoff, circuit breaker, bulkhead,
+load shedding, graceful degradation), deploys it to **Kubernetes** with a **HorizontalPodAutoscaler**,
+runs a **load test** against it and analyses the **bottleneck**. Every change is measured before
+and after.
 
 - Design (SIS #1): [Game Leaderboard — System Design](https://claude.ai/artifact/2uf3mRdtTTXF3ME17yWmmc)
-- Protocol (SIS #2): [docs/sis2-protocol.md](docs/sis2-protocol.md): gRPC vs REST, idempotency,
-  timeouts, retries
-- Measurements: [results/sis3-db.md](results/sis3-db.md), plans in [results/sis3-plans/](results/sis3-plans/)
+  — SIS #4 implements its write path (Kafka, two consumer groups, 202 Accepted) and its caches
+- Protocol (SIS #2): [docs/sis2-protocol.md](docs/sis2-protocol.md) · Database (SIS #3):
+  [docs/sis3-database.md](docs/sis3-database.md)
+- Measurements: [results/sis4-bench.md](results/sis4-bench.md) (caching, Kafka, resilience),
+  [results/sis4-k8s.md](results/sis4-k8s.md) (load test in Kubernetes; earlier runs:
+  [before](results/sis4-k8s-before.md), [after the probe fix](results/sis4-k8s-probes.md))
 
 ## Results at a glance
 
-Medians of 3 runs each, 16 concurrent clients, 1M players and 6.1M matches
-([full table](results/sis3-db.md), method in section 7).
+Local measurements: medians of 3 runs, 16 concurrent writers or 64 concurrent readers.
 
-| Change | Measured on | Before | After | Gain |
-|---|---|---|---|---|
-| Index `(game_id, user_id, played_at DESC)` | a player's last 20 matches | p50 12.3 s, p99 19.7 s (full scan) | p50 2.66 ms, p99 41.1 ms | ×4 600 p50, ×480 p99 |
-| One `= ANY($1)` query instead of N+1 | names of a Top-100 page | p50 70.4 ms, p99 152 ms | p50 2.74 ms, p99 41.6 ms | ×26 p50, ×3.7 p99 |
-| Connection pool (asyncpg) + PgBouncer | history query | new connection per request: p50 217 ms, p99 479 ms | pool via PgBouncer: p50 4.96 ms, p99 79.0 ms | ×44 p50, ×6 p99 |
-| PgBouncer | 250 clients connecting at once | 845 of 1 500 refused (`too many clients`) | 0 refused, 36 server connections | no errors |
-| Daily partitions | best players of one day | p50 11.1 s, p99 16.9 s | p50 691 ms, p99 1.34 s | ×16 p50, ×13 p99 |
-| Daily partitions | removing one day, 100 000 rows (retention) | `DELETE`: 525 ms, 13.5 MB WAL | `DROP`: 95 ms, 0.07 MB WAL | ×5.5 time, ×190 less WAL |
-| Read replica | 40 writes/s + 80 reads/s | write p99 126 ms (17–352 over 3 runs) | write p99 15.0 ms (12–130) | ×8 p99, 2 of 3 runs |
-| Read replica | the same mix at saturation, 10 s | 242 writes/s, replica 9 ms behind | 2 507 writes/s, replica 9.5 s behind | ×10 writes, but too stale |
-
-What the tuning **costs** is measured too: the history index slows inserts (p99 6.0 → 10.9 ms,
-−23 % throughput), the partitioned history query is slower than a flat table with the same
-index (p50 4.57 vs 2.21 ms), and a saturated replica falls seconds behind. All are explained below.
-
-## 1. What PostgreSQL stores, and why PostgreSQL
-
-Redis answers every ranking query, but it is memory and can be lost or rebuilt. SIS #1 therefore
-already had a durable layer under it: Cassandra for the match history and PostgreSQL for profiles.
-SIS #3 moves the match history and the best results into **PostgreSQL** too:
-
-- the course instructor's rule is that sharding comes last. Cassandra was chosen in SIS #1 for its
-  built-in sharding; a single PostgreSQL primary with daily partitions, replicas and a pooler
-  covers the history without it (capacity in section 9);
-- one database for profiles, history and best results keeps names, history and rankings
-  consistent with each other and gives transactions, joins and `EXPLAIN`.
-
-| Table | Rows | Written | Read by |
+| Change | Measured on | Before | After |
 |---|---|---|---|
-| `players` | one per player | registration (outside this service) | names next to ranks (`GetTop`, `GetPlayerStanding`) |
-| `score_events` | one per accepted match, partitioned by day | every `SubmitScore` | `GetMatchHistory` (new), retention, reports |
-| `best_scores` | best result per player × window × period | every `SubmitScore` (only if higher) | rebuilding Redis after a loss |
+| Writes through Kafka instead of Redis + PostgreSQL in the request | `SubmitScore` | p50 5.61 ms, 2 342 /s | p50 3.28 ms, 2 885 /s |
+| A batch of 500 matches per statement | PostgreSQL writer | 5 316 matches/s (one statement each) | **14 456 matches/s** (×2.7) |
+| Top-100 cache (1 s) + names cache (60 s) | `GetTop` | 778 name queries/s on PostgreSQL | 30 page loads in 30 s, hit ratio 1.00000 |
+| Circuit breaker + bulkhead | `GetMatchHistory` while PostgreSQL hangs | every call waits 81 ms (p50) to fail | refused in 0.01 ms |
+| Kafka as a buffer | 20 000 matches while the PostgreSQL writer is down | — | writes unaffected (p50 1.91 ms), backlog caught up in 2.7 s |
+| Kafka producer `linger_ms` 5 → 0 | produce latency, 16 concurrent | p50 7.5 ms, 1 910 /s | p50 1.1 ms, 11 628 /s |
+| Probes, limits, realistic client (3 runs) | k6 ramp 300 → 3 000 req/s, HPA 2–6 pods | 12 % of calls OK, pods restarted | **91 % OK**, no restarts, ~1 800 req/s at p99 ≤ 330 ms |
+
+## 1. Architecture after SIS #4
 
 ```mermaid
 flowchart LR
-    GS["Game servers"] -- "gRPC SubmitScore" --> SVC
-    GW["API gateway"] -- "gRPC GetTop, GetPlayerStanding,<br/>GetMatchHistory" --> SVC["Leaderboard service<br/>N processes"]
-    SVC -- "rankings, match_id check<br/>(Lua script)" --> R[("Redis")]
-    SVC -- "writes and reads,<br/>pool of 20 per process" --> PB["PgBouncer<br/>transaction pooling"]
-    PB -- "db leaderboard:<br/>20 server connections" --> P[("PostgreSQL primary")]
-    PB -- "db leaderboard_replica:<br/>20 server connections" --> REP[("Hot-standby replica")]
-    P -- "WAL streaming, async" --> REP
+    GS["Game servers"] -- "SubmitScore" --> API
+    GW["API gateway"] -- "GetTop, GetPlayerStanding,<br/>GetMatchHistory" --> API
+    subgraph K8S["Kubernetes, HPA 2–6 pods"]
+        API["Leaderboard API<br/>rate limit · load shedding<br/>Top-100 cache 1 s · names cache 60 s"]
+    end
+    API -- "1. claim match_id<br/>(Lua)" --> R[("Redis")]
+    API -- "2. publish, acks=all" --> K[["Kafka topic score-events<br/>8 partitions, key = game:user"]]
+    K -- "group leaderboard-redis" --> RU["Redis updater<br/>ZADD GT, pipelined"]
+    K -- "group leaderboard-postgres" --> PW["PostgreSQL writer<br/>one statement per batch"]
+    RU --> R
+    PW --> P[("PostgreSQL")]
+    API -- "ranks" --> R
+    API -- "names, history<br/>circuit breaker + bulkhead" --> P
 ```
 
-Writes go to the primary, reads (names, history) to the replica; the service only chooses a
-database name, PgBouncer knows the servers.
+The write path is now asynchronous: the API only checks the match and stores it in **Kafka**, the
+durable log, and answers `202 Accepted` (gRPC: OK). Two **consumer groups** build the two stores
+from that log, as SIS #1 designed (W4–W7). The read path is unchanged except for the caches and the
+protection around PostgreSQL.
 
-## 2. Schema and indexes, derived from the queries
-
-[`db/schema.sql`](db/schema.sql) is the whole schema. Every index exists for a query of the
-service, and nothing else is indexed:
-
-| Query (code) | How often | Access path | Index |
-|---|---|---|---|
-| Record a match: insert the event, raise three best results ([`history.py`](src/leaderboard/history.py), `RECORD_SQL`) | every write, 60K/s peak in SIS #1 | insert + 3 upserts by key | the primary keys, nothing more |
-| A player's last 20 matches of 30 days (`RECENT_SQL`) | profile screen | `game_id = ? AND user_id = ? AND played_at` in a range, newest first, `LIMIT 20` | `(game_id, user_id, played_at DESC)` on `score_events` |
-| Names of a Top-100 page ([`players.py`](src/leaderboard/players.py), `USERNAMES_SQL`) | every `GetTop` / `GetPlayerStanding` | 100 keys at once: `user_id = ANY($1)` | primary key of `players` |
-| Rebuild Redis for one period | after a Redis loss | `game_id, time_window, period` prefix | primary key of `best_scores` (its prefix) |
-| Drop a day of history | daily | a whole partition | none: partitioning |
-
-```mermaid
-erDiagram
-    players ||--o{ score_events : "user_id"
-    players ||--o{ best_scores : "user_id"
-    players {
-        bigint user_id PK
-        text username
-        text avatar_url
-        timestamptz created_at
-    }
-    score_events {
-        text game_id PK
-        text match_id PK
-        timestamptz played_at PK "partition key: one partition per day"
-        bigint user_id "index (game_id, user_id, played_at DESC)"
-        bigint score
-    }
-    best_scores {
-        text game_id PK
-        text time_window PK
-        text period PK
-        bigint user_id PK
-        bigint composite "the Redis ZSET score"
-    }
-```
-
-Design decisions worth defending:
-
-- **Column order of the history index.** Equality columns first (`game_id`, `user_id`), then the
-  sort column (`played_at DESC`). The index then returns one player's rows already newest first,
-  so `ORDER BY ... LIMIT 20` reads 20 index entries and stops; no sort node in the plan.
-- **No foreign keys** from the event tables to `players`: a foreign key is checked on every one of
-  the 60K inserts per second, and profiles live in another service in SIS #1. The relation is
-  shown in the diagram, not enforced.
-- **No extra index on `best_scores`.** An index on `(…, composite DESC)` would allow "top 100 from
-  PostgreSQL", but nobody reads the top from here (Redis does) and every upsert would pay for it.
-  The price of a write index is measured in step 1: inserts went from p50 2.09 / p99 5.97 ms to 2.82 / 10.85 ms and from 5 441 to 4 205 per second.
-- **One statement per write.** `RECORD_SQL` inserts the event and upserts the three best results in
-  one statement (a data-modifying CTE): one round trip, one transaction, and both parts are
-  idempotent (`ON CONFLICT DO NOTHING`, and `DO UPDATE ... WHERE best.composite < EXCLUDED.composite`,
-  the SQL twin of `ZADD GT`).
-
-### 2.1 Write path: Redis first, then PostgreSQL
+## 2. Asynchronous writes through Kafka
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant C as Game server
-    participant S as Leaderboard service
+    participant A as API pod
     participant R as Redis
-    participant P as PostgreSQL primary
-    C->>S: SubmitScore(match m-1)
-    S->>R: Lua write script (match_id check + ZADD GT)
-    R-->>S: applied / replayed / conflict
+    participant K as Kafka
+    participant U as Redis updater
+    participant W as PostgreSQL writer
+    C->>A: SubmitScore(match m-1)
+    A->>R: claim match_id (Lua: GET + SET, atomic)
+    R-->>A: applied / replayed / conflict
     alt conflict
-        S-->>C: ALREADY_EXISTS / 409, nothing written to PostgreSQL
+        A-->>C: ALREADY_EXISTS / 409, nothing published
     else applied or replayed
-        S->>P: RECORD_SQL (insert event ON CONFLICT DO NOTHING, raise best results)
-        P-->>S: committed
-        S-->>C: OK, replayed = false / true
+        A->>K: produce, acks=all, idempotent producer
+        K-->>A: acknowledged
+        A-->>C: OK, replayed = false / true (202 Accepted)
+        K-->>U: batch of up to 500 events
+        U->>R: ZADD GT for each window, one pipeline
+        K-->>W: the same batch, independently
+        W->>W: one INSERT … unnest(…) for the batch
     end
 ```
 
-The match_id check stays in Redis (SIS #2, one atomic Lua script). PostgreSQL is written for
-`applied` **and** for `replayed`: if the first attempt reached Redis and then failed before
-PostgreSQL, the client's retry is a `replayed` for Redis, and the idempotent PostgreSQL write
-completes the copy instead of skipping it. The client gets OK only after both writes.
+- **What the client waits for.** Only the claim in Redis (well under a millisecond) and the Kafka
+  acknowledgement. From that moment the match survives the loss of the API, of Redis and of
+  PostgreSQL ([`scorelog.py`](src/leaderboard/scorelog.py)). PostgreSQL is no longer on the request
+  path: a slow or failed database cannot slow or fail a write (section 4, step 5).
+- **Duplicates and conflicts stay where they were** ([`idempotency.py`](src/leaderboard/idempotency.py)).
+  The Lua script that in SIS #2 checked the `match_id` *and* ran the ZADDs now only claims the
+  `match_id` atomically; a conflicting payload is refused before it reaches Kafka, so both stores
+  see one payload per match. A **replay is published again** on purpose: if the first attempt
+  claimed the `match_id` and then failed to reach Kafka, the retry is the only chance to publish it.
+- **Partition key `game:user`** ([`events.py`](src/leaderboard/events.py)), as SIS #1 chose
+  `user_id`: one player's results stay in order in one partition, and players spread evenly over
+  the 8 partitions, which are the unit of consumer parallelism (up to 8 consumers per group).
+- **The producer** is idempotent (`enable_idempotence`, which forces `acks=all`): a batch resent
+  by the producer after a network error is not stored twice.
+- **At-least-once consumers** ([`consumer.py`](src/leaderboard/consumer.py)). A batch is applied
+  first and its offsets are committed after; a crash in between redelivers it. Both projections
+  are **idempotent**, so a redelivered batch changes nothing: `ZADD GT` only raises a score, and
+  PostgreSQL stores an event once (`ON CONFLICT DO NOTHING`) and only raises a best result.
+  Transient store errors are retried with capped exponential backoff and full jitter, and nothing
+  is committed meanwhile, so no event is skipped. An unreadable event (a **poison message**) is
+  logged, counted and skipped: retrying it would block its partition forever.
+- **Two groups, not one.** The Redis updater and the PostgreSQL writer read the topic
+  independently: a PostgreSQL outage delays only the history copy, while the leaderboard keeps
+  updating, and each group scales on its own (SIS #1).
+- **Batching in the PostgreSQL writer** ([`history.py`](src/leaderboard/history.py),
+  `RECORD_MANY_SQL`). SIS #3 found one transaction per match to be the write limit. The writer
+  now inserts a whole batch in one statement (`unnest` of arrays): one round trip, one transaction,
+  one WAL flush for up to 500 matches. Duplicates inside a batch are handled (`DO NOTHING` for the
+  events, `GROUP BY … max()` for the best results, because an upsert may not touch one row twice).
+- **A measurement that reversed a setting.** The producer started with `linger_ms = 5`, the usual
+  advice for throughput. Measured with 16 concurrent writers it made things worse: p50 7.5 ms and
+  1 910 produce/s against 1.1 ms and 11 628 /s with `linger_ms = 0`. With 16 requests over 8
+  partitions a 5 ms linger rarely fills a batch and only adds its 5 ms; aiokafka batches anyway,
+  because it sends one request per partition at a time.
 
-This is still a *dual write*: a client that gives up after the Redis write leaves PostgreSQL
-without that match. SIS #1 solves it with Kafka as the single log both stores consume; that is
-SIS #4. Until then, rebuilding Redis from `best_scores` and the client's retries keep the two close.
+**Trade-offs.** The leaderboard is eventually consistent: a match appears after the consumers
+apply it (the consumer lag; under 1 s in every run here, within the 2 s freshness of SIS #1), so a
+player may not see their own result on the next screen at once. Kafka runs here as one broker; in
+production it is three brokers with replication factor 3 and `min.insync.replicas = 2`, so that
+`acks=all` means "on two machines". Exactly-once would need Kafka transactions plus storing offsets
+in the target store; idempotent consumers give the same result more cheaply.
 
-## 3. Query plans: before and after
+## 3. Caching
 
-Plans of every variant are in [results/sis3-plans/](results/sis3-plans/) (`EXPLAIN (ANALYZE,
-BUFFERS)` on the full data set: 1M players, 6.1M matches over 61 days).
+| Cache | Where | TTL | Why |
+|---|---|---|---|
+| Top-100 page (ranks + names) | each API process ([`cache.py`](src/leaderboard/cache.py), `TtlCache`) | 1 s | the Top-100 is one hot key read by every player |
+| Player names | each API process (`CachedPlayerDirectory`) | 60 s | names change rarely; every page needs 100 of them |
 
-**History, without and with the index** (`1-history-*.txt`):
+- **Cache-aside**: the reader looks in the cache and loads from the store on a miss.
+- **Single-flight against a cache stampede**: when an entry expires, the first request starts the
+  load and the others await the same task, so the store sees one query per key and TTL in a process.
+  The load is shielded: a waiting request that times out does not cancel it for the others.
+- **In the process, not in Redis**: 60K Top-100 reads per second on one Redis key would saturate
+  one Redis thread (SIS #1); a local copy turns them into one rebuild per second per pod.
+- **Staleness is bounded by the TTL**: a page is at most 1 s older than Redis, inside the 2 s budget.
+  Unknown players are cached too (as no name), so a page of new players does not hit the database on
+  every request; names missing during a database outage are *not* cached (the degradation wraps the
+  cache, section 4).
 
-```
-Sort (Sort Key: played_at DESC)               Index Scan using score_events_player_history_idx
-  Parallel Seq Scan on score_events            Index Cond: (game_id = 'bench' AND user_id = 311366
-  Workers Launched: 2                            AND played_at >= … AND played_at < …)
-  Rows Removed by Filter: 2 039 432 × 3        Buffers: shared hit=1 read=5
-  Buffers: shared read=63 840  (≈ 500 MB)      Execution Time: 0.580 ms
-  JIT: Total 228 ms
-Execution Time: 1 131 ms
-```
+Measured on `GetTop` with 64 readers (step 3): without the caches every page costs a Redis read and a
+PostgreSQL query (778 name queries/s); with them the 30-second run made **30 page loads** — one per
+second — and served everything else from memory (hit ratio 1.00000, a hit takes about 3 µs). The
+latency columns of steps 3–4 include the queueing of 64 readers on the benchmark's own event loop
+(Little's law: p50 ≈ 64 / throughput), so throughput is the figure to compare there.
 
-Without the index PostgreSQL reads the whole table (64K pages) to find a player's 2–4 rows,
-even with two parallel workers, sorts them, and compiles the filter with JIT because the plan
-looks expensive. With the index it descends one B-tree and reads 6 pages; the rows come out already sorted, so
-there is no Sort node and `LIMIT` stops early.
+## 4. Resilience patterns
 
-**Names: N+1 against `= ANY`** (`2-*.txt`): each of the 100 single lookups is an index scan of
-4 pages taking under a millisecond inside PostgreSQL. The N+1 version is slow because of the
-100 round trips and executions (≈ 0.8 ms each through Docker), not because of the plan. `user_id = ANY($1)` is one `Index Scan using players_pkey` returning 100 rows: one round
-trip, one plan.
+| Pattern | Where | Protects against | Measured |
+|---|---|---|---|
+| Timeouts | 100 ms request budget, 80 ms per Redis / PostgreSQL / Kafka call (SIS #2–3) | a slow dependency holding a request | — |
+| Retries with exponential backoff and full jitter | clients ([`retry.py`](src/leaderboard/clients/retry.py)), consumers | transient errors; jitter avoids retry storms | — |
+| Rate limiter (token bucket per game) | `SubmitScore` ([`resilience.py`](src/leaderboard/resilience.py)) | one game server flooding Kafka | `RESOURCE_EXHAUSTED` / 429 + `Retry-After` |
+| Circuit breaker | PostgreSQL reads ([`protected.py`](src/leaderboard/protected.py)) | waiting on a database that keeps failing | history refused in 0.01 ms instead of 81 ms |
+| Bulkhead | at most 20 history queries per pod | slow PostgreSQL taking every request slot | — |
+| Graceful degradation | names | a database outage failing the leaderboard | `GetTop` served from Redis without names |
+| Load shedding | at most 64 calls in flight per pod (gRPC server) | an overloaded pod queueing until its probes fail | `RESOURCE_EXHAUSTED` |
+| Load levelling (queue) | Kafka between API and stores | a store outage or a slow store | writer down: writes unaffected, backlog of 20 000 caught up in 2.7 s |
+| Health probes, graceful shutdown, PodDisruptionBudget | Kubernetes (section 5) | traffic to dead or stopping pods | — |
 
-**One day: flat table against partitions** (`4-day-report-*.txt`): the flat table has no index on
-`played_at`, so the planner scans all 6.1M rows (64K pages, 3.4 s). On the partitioned table the
-planner prunes every other partition at planning time and scans one day: 1 030 pages, 139 ms
-(cold cache). An index on `played_at` would also fix the flat table, but it costs every insert
-and does nothing for retention.
+**Circuit breaker.** Closed: calls go through and consecutive failures are counted. After 5 in a row
+it opens: calls are refused at once (`UNAVAILABLE`, retried by clients later) for 5 s. Then one trial
+call (half-open) decides: success closes it, failure opens it again. Names and history share one
+breaker, because they read the same database.
 
-**History: one bound against two** (`4-history-*.txt`): 38 index scans (31 days of the window +
-the 7 future days created ahead) against 31; 45 ms against 11 ms on a cold cache.
+**A breaker needs its own timeout — found by the benchmark.** In the first run with PostgreSQL
+frozen the breaker never opened. A hung database does not fail calls; they wait — for the query
+timeout, and before that for a free pooled connection, which has no timeout. The 100 ms request
+budget cancelled them first, and a cancelled call is not a failure the breaker can count. The
+breaker now bounds every call with its own timeout (80 ms, shorter than the budget; the same idea
+as Resilience4j's TimeLimiter), so a hang counts as a failure.
 
-## 4. Partitioning
+Measured with PgBouncer frozen (step 4; a frozen container keeps connections open and answers
+nothing, the worst case for timeouts):
 
-`score_events` is `PARTITION BY RANGE (played_at)`, one partition per UTC day:
+| PostgreSQL hangs | Unprotected (no breaker, no bulkhead) | Circuit breaker + bulkhead |
+|---|---|---|
+| `GetMatchHistory` | p50 81 ms to fail, 772 calls/s | p50 0.01 ms to fail, 157 903 calls/s |
+| `GetTop` (names degrade to empty) | 745 pages/s | 1 675 pages/s |
+
+Without protection every history call holds a connection and an event-loop slot for 80 ms only to
+fail; with it the refusal is immediate and `GetTop` keeps more than twice the throughput. The
+breaker cannot do better than the trial calls it lets through every 5 s, which is why `GetTop`
+still shows a tail while the database is down.
+
+**Kafka as a buffer** (step 5). With the PostgreSQL writer stopped, 20 000 matches were submitted at
+p50 1.91 ms and 6 580/s — the API does not notice the outage. The events waited in Kafka; after the
+writer was started again it applied the backlog in 2.7 s (7 434 matches/s).
+
+## 5. Kubernetes
 
 ```mermaid
-flowchart LR
-    Q["history query<br/>played_at in [now − 30 d, now + 5 min)"] --> PR{"partition pruning"}
-    PR -- "skipped" --> OLD["31 days and older"]
-    PR -- "scanned" --> W["the last 31 days<br/>each with its own history index"]
-    PR -- "skipped" --> FUT["7 days created ahead"]
-    RET["retention job"] -- "DROP TABLE score_events_YYYYMMDD" --> OLD
+flowchart TB
+    K6["k6 on the host"] -- "NodePort 30051" --> SVC
+    subgraph NS["namespace leaderboard (kind, one node)"]
+        SVC["Service leaderboard-api"] --> D["Deployment leaderboard-api<br/>2–6 pods, gRPC probes"]
+        HPA["HorizontalPodAutoscaler<br/>CPU 70 % of request"] -. "scales" .-> D
+        PDB["PodDisruptionBudget<br/>minAvailable 1"] -. "guards" .-> D
+        D --> REDIS["Deployment redis"]
+        D --> KAFKA["StatefulSet kafka<br/>+ volume, headless Service"]
+        D --> PG["StatefulSet postgres<br/>+ volume, schema ConfigMap"]
+        KAFKA --> CU["Deployments redis-updater,<br/>pg-writer"]
+        CU --> REDIS
+        CU --> PG
+    end
+    MS["metrics-server"] -. "pod CPU" .-> HPA
 ```
 
-- **Why by time.** Rows are written for "now" and removed by age; queries name a time range. A
-  range partition per day matches all three. `HASH (user_id)` would keep all rows of one player in
-  one partition, which suits the per-player history, but every partition would then hold every
-  day: an old day could not be dropped (only `DELETE`d from all partitions), and a one-day report
-  would read all of them. Range by day gives both: retention is one `DROP`, and a daily report
-  reads one partition.
-- **The primary key contains `played_at`.** A unique constraint of a partitioned table must contain
-  the partition key, because each partition enforces it only for its own rows. `played_at` belongs
-  to the match, so `(game_id, match_id, played_at)` is still one row per match; the match_id check
-  itself is done in Redis.
-- **Partitions are created ahead.** [`ensure_score_partitions`](db/schema.sql) creates the days
-  from 7 days back (the oldest result the service accepts) to 7 days ahead, under an advisory lock
-  so that two instances do not race. Every instance calls it at start-up and then every hour
-  ([`partitions.py`](src/leaderboard/partitions.py)): a service that ran for more than a week
-  without a restart would otherwise reach the last partition, and from then on every match would
-  be accepted by Redis and fail in PostgreSQL. A failed attempt is logged and retried an hour
-  later; the week ahead is the headroom. `tests/test_postgres.py` checks that a match after the
-  last prepared day fails with `no partition` and is stored once the maintenance has run.
-- **Retention** is [`drop_score_partitions_before`](db/schema.sql): dropping a partition removes a
-  day as a metadata change. `DELETE` of the same day rewrites every row into the WAL, which the
-  replica must replay, and leaves dead tuples for VACUUM. For the same 100 000 rows (the
-  benchmark checks that both tables hold the same rows of that day): 525 ms and 13.5 MB of WAL for
-  `DELETE`, against 95 ms and 0.07 MB for `DROP`. The flat table has no index on `played_at`, so the
-  `DELETE` also scans all 6.1M rows to find the day.
-- **Both bounds in the query.** The first history query had only `played_at >= now − 30 days`.
-  The planner then had to keep the 7 empty partitions created ahead, and the ordered `Append`
-  probed them on every call. Adding `played_at < now + 5 min` (no accepted match is later, see
-  SIS #2 validation) prunes them: p50 5.70 → 4.57 ms and 844 → 1 165 requests/s.
-- **What partitioning costs.** For the per-player history the flat table with the same index is
-  still faster: p50 2.21 ms and 5 051 requests/s on the flat table against 4.57 ms and
-  1 165 requests/s on the partitions. One B-tree descent finds the player's rows
-  in a flat index, while the partitioned table descends one small index per day of the window
-  (31 descents; a player with ≥ 20 matches in the last days stops earlier). Partitioning is chosen
-  for what it gives elsewhere: the one-day query (×16 at p50) and retention.
+[`deploy/k8s/`](deploy/k8s/) — `kubectl apply -k deploy/k8s` after `make k8s-cluster`:
 
-## 5. Connection pooling
+- **kind** (Kubernetes in Docker) gives a real cluster on the laptop from one file
+  ([`kind-cluster.yaml`](deploy/k8s/kind-cluster.yaml)); **metrics-server** feeds the HPA with pod CPU.
+- **Stateless API as a Deployment** ([`api.yaml`](deploy/k8s/api.yaml)): `requests` 500m CPU /
+  128 Mi, `limits` 1 CPU / 256 Mi (Burstable QoS); rolling update with `maxSurge 1, maxUnavailable 0`;
+  configuration from a ConfigMap, credentials from a Secret.
+- **Native gRPC probes** against `grpc.health.v1`: startup (up to 60 s), readiness (every 2 s, quick
+  to take a pod out of the Service), liveness (restarts a pod only after a minute without answers).
+- **Graceful shutdown**: on SIGTERM the pod reports `NOT_SERVING`, keeps answering for 5 s while
+  readiness takes it out of the endpoints, then stops taking calls and lets the ones in flight end
+  (`terminationGracePeriodSeconds 20`).
+- **HPA**: 2 to 6 pods, target 70 % CPU of the request; scale-up at once (+2 pods per 15 s),
+  scale-down after 60 s of stabilisation (no flapping).
+- **Stateful workloads**: PostgreSQL and Kafka are **StatefulSets** with their own volumes and stable
+  names (`postgres-0`, `kafka-0.kafka`); Kafka advertises its stable DNS name through a headless
+  Service. A Job creates the topic. On a laptop they run as one instance each; the replica and
+  PgBouncer of SIS #3 stay in docker-compose.
+- **gRPC and L4 balancing.** A Service balances *connections*, and gRPC sends every call of a client
+  over one long-lived HTTP/2 connection: a pod added by the HPA gets no traffic from clients already
+  connected. The server closes each connection after 30 s (`max_connection_age`, with a grace period
+  for calls in flight), so clients reconnect and spread over the pods that exist by then. An L7
+  balancer (Envoy, a service mesh) would balance per call; ghz with 8 connections showed the problem:
+  6 pods, 3 of them busy.
 
-Opening a PostgreSQL connection means a TCP handshake, SCRAM authentication and the server forking
-a new backend process (several MB of memory each). Two levels of pooling remove that from the
-request path:
+## 6. Load test and autoscaling
 
-```mermaid
-flowchart LR
-    subgraph S1["service process 1"]
-        A1["asyncpg pool<br/>up to 20"]
-    end
-    subgraph S2["service process N"]
-        A2["asyncpg pool<br/>up to 20"]
-    end
-    A1 --> PB["PgBouncer<br/>pool_mode = transaction<br/>max_client_conn 2000"]
-    A2 --> PB
-    PB -- "20 server connections" --> P[("primary<br/>max_connections 200")]
-```
+[`bench/k8s/loadtest.js`](bench/k8s/loadtest.js) (k6) runs outside the cluster, against the NodePort,
+in an **open model** (`ramping-arrival-rate`: requests arrive at a scheduled rate whether or not
+earlier ones have finished): 1 min at 300 req/s on the minimum of 2 pods, a 3-minute ramp to
+3 000 req/s, 3 min at the peak, back to 300 and 2 min for the scale-down. Mix: 60 % `GetTop`,
+25 % `GetPlayerStanding`, 15 % `SubmitScore`, 1 s client timeout.
+[`bench/run_k8s_loadtest.py`](bench/run_k8s_loadtest.py) samples every 5 s the HPA, the CPU of every
+pod (metrics-server) and the lag of both consumer groups, and joins them with k6's per-request log
+into 15-second windows ([results/sis4-k8s.md](results/sis4-k8s.md)).
 
-- **asyncpg pool** ([`wiring.py`](src/leaderboard/wiring.py)): long-lived connections inside a
-  process; `command_timeout = 80 ms` (same budget reasoning as the Redis timeout in SIS #2).
-- **PgBouncer in transaction mode** ([`deploy/pgbouncer/pgbouncer.ini`](deploy/pgbouncer/pgbouncer.ini)):
-  a server connection is lent for one transaction. Every query of the service is one transaction,
-  so 30 instances × 20 client connections (SIS #1 sizing) share 20 server backends per database.
-  20 is about the primary's cores × 4 to cover I/O waits; more backends than cores only add
-  context switching and lock contention.
-- **A warm pool.** Found with `pg_stat_statements` in a benchmark run: asyncpg's catalog query
-  `typeinfo_tree` ran 64 times at **4–7 s on average** (4.2 s in the final run). asyncpg runs it once per connection, the
-  first time a statement uses an array type (the names query `= ANY($1::bigint[])`, the record
-  statement's `unnest` arrays). A pool that opens connections lazily (`min_size = 1`) runs it
-  inside the first requests of a burst, on a busy server. The service now opens the whole pool at
-  start-up and prepares its statements on every new connection (`init` in `wiring.py`), so the
-  lookup happens before the first request.
-- **Prepared statements.** asyncpg prepares every statement. In transaction mode the next
-  transaction may run on another backend, so PgBouncer ≥ 1.21 tracks protocol-level prepared
-  statements (`max_prepared_statements = 200`) and re-prepares them where needed. Older guides
-  disable asyncpg's statement cache instead (`statement_cache_size=0`), which costs a parse and plan
-  on every query.
-- **What it gives** (step 3): 
+The test was run three times; the first two failed, and why they failed is the bottleneck analysis
+of section 7.
 
-  | History query, 16 clients | p50, ms | p99, ms | req/s |
-  |---|---|---|---|
-  | new connection per request, directly to PostgreSQL | 216.8 | 478.8 | 64.8 |
-  | new connection per request, through PgBouncer | 120.7 | 440.2 | 120.2 |
-  | pool, directly | 6.60 | 87.1 | 770 |
-  | pool, through PgBouncer | 4.96 | 79.0 | 1 109 |
+| Run | What changed | Calls OK | API pod restarts | What happened |
+|---|---|---|---|---|
+| A ([before](results/sis4-k8s-before.md)) | requests 250m / limits 500m, liveness 1 s timeout, up to 1 500 k6 connections | 12 % | 3–6 per pod | collapse at ~1 300 req/s |
+| B ([probes](results/sis4-k8s-probes.md)) | 500m / 1 CPU, liveness 5 s × 6, load shedding at 64 in flight | 11 % | 1–4 per pod | the same collapse |
+| C ([final](results/sis4-k8s.md)) | k6 limited to 120 connections, reconnects after `UNAVAILABLE` | **91 %** | **0** | scaled 2 → 6 pods, ~1 800 req/s served |
 
-  A new direct connection costs ~200 ms here: SCRAM authentication plus forking a backend on a
-  CPU-limited container. Through PgBouncer the backend already exists, only the client side of the
-  handshake remains. With an application pool both disappear; PgBouncer then adds no measurable
-  latency (here it was even slightly faster, within the noise of the run). Its value shows with
-  many clients: 250 clients connecting at once directly got `sorry, too many clients already` for
-  845 of 1 500 requests (the primary hit `max_connections = 200`); through PgBouncer none failed and
-  the primary saw 36 connections.
+Run C, every 30 s (all windows in the results file):
 
-## 6. Read replica
+| t, s | target req/s | served req/s | p50, ms | p99, ms | errors, % | API pods | CPU of the API pods, millicores |
+|---|---|---|---|---|---|---|---|
+| 30 | 300 | 300 | 1.07 | 20 | 0.0 | 2 | 359 |
+| 90 | 750 | 313 | 3.61 | 838 | 1.5 | 2 | 618 |
+| 120 | 1 200 | 1 225 | 3.49 | 265 | 0.4 | 2 → 3 | 1 361 |
+| 150 | 1 650 | 1 583 | 4.19 | 262 | 2.1 | 4 | 2 235 |
+| 180 | 2 100 | 1 823 | 24.93 | 279 | 2.9 | 5 | 3 006 |
+| 210 | 2 550 | 1 688 | 42.40 | 315 | 7.5 | 6 | 4 013 |
+| 300 | 3 000 | 1 490 | 45.70 | 457 | 7.1 | 6 | 3 931 |
+| 390 | 3 000 | 1 264 | 63.68 | 481 | 11.2 | 6 | 3 866 |
+| 450 | 1 650 (ramp down) | 642 | 136.31 | 727 | 36.1 | 6 | 3 700 |
+| 495 | 300 | 300 | 1.28 | 29 | 0.0 | 6 | 1 316 |
+| 570 | 300 | 300 | 1.24 | 39 | 0.0 | 6 → 5 | 456 |
 
-The replica is a hot standby cloned with `pg_basebackup --write-recovery-conf`
-([`deploy/postgres/replica-entrypoint.sh`](deploy/postgres/replica-entrypoint.sh)) that streams the
-primary's WAL asynchronously. The service sends names and history to it (`DATABASE_REPLICA_URL`)
-and every write to the primary.
+The window at t = 90 s is a stall of about 15 s on 2 pods early in the ramp, before any scaling; its
+cause is not visible in the samples (no restart, no lag), and the next window served 1 062 req/s.
 
-Step 5 runs the service's mix (writes = `RECORD_SQL`; reads = history and names, half each)
-with the reads on the primary and then on the replica. Writers and readers start together and
-stop together after the same interval, and each variant starts only once the replica has caught
-up with the previous one. p99 is the median of 3 runs; the range shows the lowest and highest:
+- **Autoscaling worked**: the HPA went from 2 to 6 pods in 90 s of ramp (t = 105 → 195 s), each
+  step about 15–30 s after the CPU crossed the target, and began to scale down 60 s after the load
+  fell. No pod was restarted.
+- **Up to ~1 800 req/s** the service kept p50 under 25 ms and p99 under 330 ms with 0.4–3 % errors.
+- **At the peak** the 6 pods were the limit: 1 700 served req/s, then fewer as the queue grew;
+  k6 could not even send the rest (460 143 dropped iterations: all 120 connections busy).
+  Errors were `DEADLINE_EXCEEDED` (6.4 % of calls: the 100 ms server budget ran out) and
+  `UNAVAILABLE` (2.2 %: 80 ms Redis or Kafka timeouts while the node was saturated).
+- **After the peak** p99 returned to 20–40 ms at once, and the consumers' lag stayed under 50 events
+  for the whole run: the write path through Kafka never fell behind.
 
-| Mixed load | Variant | writes p50 / p99 (range), ms | writes/s | reads p50 / p99 (range), ms | reads/s | replication lag, median / max |
+
+## 7. Bottleneck analysis
+
+**1. Restarting busy pods (run A).** At ~1 300 req/s the two pods hit their 500m CPU limit and were
+throttled (CFS quota, SIS #3). The gRPC health check runs on the same event loop, so it answered
+after more than the 1 s liveness timeout; Kubernetes killed the pods (`Container api failed liveness
+probe`, exit 137). Their load moved to the others, which missed their probes in turn — a cascade
+that left 12 % of calls answered. The fix belongs to the probes and the limits, not to the code:
+liveness only for a pod that stays silent for a minute (5 s × 6), readiness quick to take a busy pod
+*out of the Service* without killing it, a limit of one full core for a one-core Python process,
+and **load shedding** (`RESOURCE_EXHAUSTED` past 64 calls in flight) so that a pod refuses work
+before its event loop queues it.
+
+**2. A connection storm (run B).** With those fixes the collapse came back at the same rate, so the
+cause was elsewhere. Errors were mostly instant `UNAVAILABLE`, and the pods used 2.5–3 cores while
+answering almost nothing. In an open-model test k6 adds a VU whenever the ones it has are busy, and
+each VU holds its own gRPC connection: as latency grew, k6 opened up to 1 500 connections, and
+`max_connection_age` made them all reconnect every 30 s. The pods spent their CPU on connections, not
+on requests. The check: the same 2 000 req/s of `GetTop` from **ghz over 8 connections** —
+59 988 of 59 994 calls OK, p50 2 ms, p99 83 ms, 1.6 cores. Real clients (the API gateway, game
+servers) keep a small pool of long-lived connections; run C limits k6 to 120 and reconnects after
+`UNAVAILABLE`. On the server side, a limit on connections per pod (or an L7 proxy in front) would
+protect it from such a client.
+
+**3. API CPU, then the node (run C).** With a realistic client the bottleneck is plain and measured:
+
+| At the peak (t = 210–390 s) | CPU, millicores | Saturated? |
+|---|---|---|
+| API, 6 pods | 3 750–4 060 | **yes**: 6 pods = maxReplicas, the HPA cannot add more |
+| PostgreSQL | 290–800 (limit 1 000) | no |
+| Kafka | 250–440 (limit 1 000) | no |
+| Redis | 130–165 | no |
+| Both consumers | 260–480, lag under 50 events | no |
+
+- The **API is CPU-bound**: ~1.2 ms of CPU per request at 300 req/s (Python, gRPC and the asyncio
+  loop; Redis takes a fraction of a millisecond), rising to ~2.2 ms at the peak as pods compete for
+  the node. One Python process runs one event loop on one core, so a pod scales only by adding pods.
+- The **node is the ceiling**: 6 pods could not reach their 1-core limit (about 0.66 core each),
+  because the whole kind cluster runs in one 8-CPU Docker VM next to Kafka, PostgreSQL, Redis, the
+  consumers and the control plane, on a laptop that also runs k6. At ~1 800 req/s the laptop is full.
+- **Scale-up lag**: from crossing the target to 6 ready pods took ~90 s (metrics every 15 s, HPA
+  every 15 s, pod start ~10–20 s), and the 0.4–3 % errors of the ramp fall into that window.
+
+What to do about it, in order of effect: more nodes and a higher `maxReplicas` (Cluster Autoscaler —
+the HPA alone cannot create CPU); cheaper requests (several worker processes per pod, or a compiled
+runtime, the course's Java); a lower HPA target or a higher `minReplicas` before a known peak
+(tournaments) to cover the scale-up lag; load shedding sized to the pod's real throughput
+(here 64 in flight never triggered: 120 connections over 6 pods is 20 per pod), so overload
+becomes fast `RESOURCE_EXHAUSTED` instead of budget timeouts.
+
+## 8. Every local measurement
+
+[`bench/run_sis4_benchmark.py`](bench/run_sis4_benchmark.py) against the docker-compose stack:
+3 runs per variant, medians, p99 range over the runs; full table in
+[results/sis4-bench.md](results/sis4-bench.md).
+
+| Step | Variant | p50, ms | p95, ms | p99, ms | per second | Note |
 |---|---|---|---|---|---|---|
-| saturation for 10 s (16 writers, 32 readers) | reads on the primary | 72.6 / 169 (117–207) | 242 | 24.1 / 110 (104–202) | 660 | 9 ms / 105 ms |
-| | reads on the replica | 3.4 / 41.6 (36–43) | **2 507** | 68.7 / 233 (215–250) | 503 | **9.5 s / 22 s** |
-| fixed rate for 20 s, 40 writes/s + 80 reads/s | reads on the primary | 4.44 / 126 (18–352) | 40 | 5.23 / 60.6 (20–334) | 80 | 1 ms / 189 ms |
-| | reads on the replica | 4.85 / **15.0** (12–130) | 40 | 5.37 / 15.4 (14–25) | 80 | 1 ms / 1.2 s |
+| 1. Write path | SIS #3: Redis + PostgreSQL in the request | 5.61 | 11.72 | 14.68 | 2 342 | |
+| | SIS #4: claim + Kafka `acks=all` | 3.28 | 10.83 | 16.92 | 2 885 | PostgreSQL off the request path |
+| 2. PostgreSQL writer | one statement per match, 16 concurrent | 2.59 | 4.64 | 8.76 | 5 316 matches | 718 B WAL per match |
+| | one statement per batch of 500, one consumer | 30.21 | 47.78 | 88.65 | 14 456 matches | latency of a whole batch; 681 B WAL per match |
+| 3. GetTop, 64 readers | no cache | 53.91 | 64.88 | 90.32 | 1 158 | 778 name queries/s |
+| | Top-100 1 s + names 60 s | < 0.01 | < 0.01 | 0.003 | 396 343 | 30 loads in 30 s |
+| 4. PostgreSQL hangs | GetTop, unprotected | 83.39 | 97.03 | 107.98 | 745 | 97 % answered in the budget |
+| | GetMatchHistory, unprotected | 81.17 | 86.53 | 92.75 | 772 | every call failed after the timeout |
+| | GetTop, breaker + bulkhead | 29.80 | 120.12 | 145.93 | 1 675 | 92 % answered; trial calls every 5 s |
+| | GetMatchHistory, breaker + bulkhead | 0.01 | 0.01 | 0.01 | 157 903 | refused at once |
+| 5. Writer outage | SubmitScore, PostgreSQL writer stopped | 1.91 | 3.13 | 5.87 | 6 580 | backlog 20 000 caught up in 2.7 s |
 
-- **At a fixed rate** the medians do not change (the primary is not saturated), but the tail
-  does: writes no longer queue behind reads for the primary's two CPUs. Write p99 was 15 ms or
-  less in 2 of 3 runs with the replica and 126 ms or more in 2 of 3 without it; one run of each
-  overlaps (130 ms with the replica, 18 ms without), so three runs show a lower and steadier tail,
-  not a fixed factor. Read p99 stayed within 14–25 ms on the replica against 20–334 ms on the
-  primary. The 1.2 s maximum of the lag is most likely a stale value: `pg_stat_replication` keeps
-  showing the last measured lag for a short time after the replica has caught up (here, with the
-  saturated run before it), while the median stays at 1 ms.
-- **At saturation** the primary freed of reads accepts **10×** more writes (242 → 2 507/s) with
-  4× lower p99. That is not a free gain: the reads on the replica fall from 660 to 503/s, and the
-  replica, replaying 10× more WAL on its two CPUs while serving them, falls **9.5 s behind on
-  median and 22 s at worst**, far beyond the 2 s freshness of SIS #1. One replica of the
-  primary's size therefore cannot absorb a sustained write rate the primary itself can take: the
-  fixed-rate run is the realistic operating point, and more write or read load needs batched
-  writes (section 9) and more or larger replicas, with replay lag as an alert.
+The write path is measured from a client process against the compose stack, the other steps call
+the service in-process with real Redis, PostgreSQL and Kafka. Other applications ran on the laptop;
+as in SIS #3 the comparisons are between variants run back to back.
 
-**Trade-offs of an asynchronous replica:**
-
-- **Stale reads.** A match just written may be missing from the history read on the replica for the
-  replication lag. SIS #1 allows 2 s of staleness for the leaderboard; the history uses the same
-  rule. A screen that must show the player's own write at once would read that one query from the
-  primary (read-your-writes), not move all reads back.
-- **Lag grows when the replica is overloaded.** WAL is replayed by one process; when the replica's
-  CPUs are busy with reads, replay falls behind (step 5 at saturation). Read capacity therefore
-  comes from several replicas, and replay lag (`pg_stat_replication.replay_lag`) is an alert.
-- **Recovery conflicts.** When replay must remove row versions that a running query on the replica
-  may still need (cleanup of an update), it waits `max_standby_streaming_delay` (30 s) and then
-  cancels that query: `canceling statement due to conflict with recovery`. It happened to 9 reads
-  in an earlier saturated run, when the replica, with a cold cache, was 15–45 s behind (none in
-  the final run). `hot_standby_feedback = on` prevents it
-  at the cost of bloat on the primary; here the reads are short and retried, so the default stays.
-- **Failover is manual here.** Promoting the replica (`pg_ctl promote`) and moving PgBouncer is the
-  operator's job; automating it (Patroni) belongs to SIS #4.
-
-## 7. Benchmark: method and every result
-
-[`bench/run_db_benchmark.py`](bench/run_db_benchmark.py) works in a database of its own,
-`leaderboard_bench` on the same primary and replica (created on first use with `db/schema.sql`,
-reached through PgBouncer as `leaderboard_bench` and `leaderboard_bench_replica`): its retention
-step drops whole partitions, which must never hold the service's matches. It seeds 1M players and
-100K matches a day for 61 days (6.1M rows, the same rows in a flat copy `baseline.score_events`),
-creates the 7 empty partitions ahead that the service creates at start-up (and checks that all 7
-exist), then runs five steps. Each step changes one thing and measures the same queries before
-and after:
-
-```mermaid
-flowchart LR
-    S["seed: 1M players,<br/>6.1M matches"] --> I["1. index"] --> B["2. N+1 → ANY"] --> C["3. pooling"] --> PT["4. partitions"] --> RP["5. replica"]
-```
-
-- Closed loop with 16 concurrent clients (the service's pool size), warm-up first; slow variants
-  (full scans) get fewer requests. Every variant runs **3 times**; tables show the medians and the
-  range of p99 over the three runs.
-- Before every step: `CHECKPOINT` and a wait until the replica has replayed all WAL, so that the
-  previous step's background work (an index build writes 200 MB of WAL) does not land in the
-  next step.
-- Step 5 runs the mixed load twice: at saturation (16 writers and 32 readers in a closed loop),
-  and open loop at a fixed rate, timing each request from its scheduled start (coordinated
-  omission, as in SIS #2). In both, writers and readers start together and stop together after
-  the same interval (10 s at saturation, 20 s at the fixed rate), so both rates describe the same
-  sustained mixed load, not a short burst of writes next to a longer run of reads.
-- Retention removes the oldest day from both tables; before measuring, the benchmark checks that
-  both hold the same number of rows for it and that the partition holds no other game's matches.
-- Set-up: Apple M2 (8 cores), Docker Desktop VM with 8 CPUs and 4 GB;
-  PostgreSQL 17.12, primary and replica limited to **2 CPUs each** (`cpus: 2`), `shared_buffers`
-  256 MB; PgBouncer 1.24.0; asyncpg 0.32.0, Python 3.14.6. Other applications were running
-  (load average ≈ 5), so absolute numbers are noisy; every comparison is between variants run
-  back to back in the same conditions.
-
-### 7.1 Every gain, explained
-
-| Step | Variant | p50, ms | p95, ms | p99, ms | req/s | Why |
-|---|---|---|---|---|---|---|
-| 1. Index | history, primary key only | 12 264 | 17 852 | 19 723 | 1.3 | every request scans 6.1M rows (64K pages); 16 such scans share 2 CPUs |
-| | history, + index | 2.66 | 6.92 | 41.1 | 3 791 | a B-tree descent and 6 pages; rows come sorted, LIMIT stops early |
-| | insert, primary key only | 2.09 | 3.80 | 5.97 | 5 441 | one table, one index to update |
-| | insert, + index | 2.82 | 7.95 | 10.9 | 4 205 | the price: a second B-tree updated on every insert, more WAL |
-| 2. N+1 | names, 100 queries | 70.4 | 110.6 | 152.3 | 207 | 100 round trips and executions per page |
-| | names, one `= ANY` query | 2.74 | 5.78 | 41.6 | 3 663 | one round trip, one index scan for 100 keys |
-| 3. Connections | new connection per request, direct | 216.8 | 388.5 | 478.8 | 64.8 | TCP + SCRAM + a forked backend per request |
-| | new connection per request, PgBouncer | 120.7 | 208.6 | 440.2 | 120 | backend reused, client handshake remains |
-| | pool, direct | 6.60 | 79.8 | 87.1 | 770 | no connection work in the request |
-| | pool, PgBouncer | 4.96 | 71.1 | 79.0 | 1 109 | same, plus multiplexing of many clients |
-| | 250 clients connect, direct | 5 037 | 7 353 | 7 446 | 28.7 | 845 / 1 500 refused at `max_connections` |
-| | 250 clients connect, PgBouncer | 981 | 1 709 | 1 786 | 220 | 0 refused, queued in PgBouncer, 36 server connections |
-| 4. Partitioning | one day, flat table | 11 080 | 15 456 | 16 950 | 1.5 | scans 61 days to keep one |
-| | one day, partitions | 691 | 1 280 | 1 339 | 21.5 | pruning: one 100K-row partition |
-| | history, flat + index | 2.21 | 4.93 | 29.1 | 5 051 | one index descent |
-| | history, partitions, lower bound only | 5.70 | 77.7 | 88.2 | 844 | 38 index descents, 7 of them into empty future days |
-| | history, partitions, both bounds | 4.57 | 70.8 | 78.2 | 1 165 | 31 descents: the future days are pruned |
-| | insert, flat + index | 3.51 | 6.29 | 10.0 | 4 062 | indexes of 6.1M rows: deep, mostly out of cache |
-| | insert, partitions + index | 2.31 | 4.29 | 7.07 | 5 722 | today's partition and its small indexes stay in cache |
-
-**Why p95/p99 of the fast queries sit at 70–80 ms.** The PostgreSQL containers are limited to
-2 CPUs with a CFS quota (200 ms of CPU per 100 ms period). When 16 clients use it up early in a
-period, the whole container is paused until the next one. The cgroup counters confirm it: since
-it started (two full benchmark runs) the primary was throttled in 11 615 of 22 327 periods (52 %). A request that lands in such a pause waits up
-to the rest of the 100 ms period, which is what p95/p99 show; p50 is unaffected. This is the
-"CPU throttling and p99" effect of the course's Kubernetes week, reproduced on purpose by
-`cpus: 2`, and an argument for CPU limits above the steady-state use (SIS #4).
-
-**`pg_stat_statements`** after the run (top of [results/sis3-db.md](results/sis3-db.md)) ranks
-the statements by total time: the two flat-table queries of the "before" variants take 4 000 of
-the 5 200 seconds of server time of the top eight (77 %). That is how a slow query is found in
-production, before its plan is read.
-
-## 8. Timeouts and failures
-
-PostgreSQL follows the SIS #2 budget: every query has `command_timeout = 80 ms` (asyncpg cancels
-it on the server), inside the 100 ms server budget. A PostgreSQL failure (`asyncpg.PostgresError`,
-a closed connection, a refused connection) is reported like a Redis failure: `UNAVAILABLE` / `503`,
-which clients retry ([`wiring.py`](src/leaderboard/wiring.py), `STORAGE_ERRORS`). A retried write
-is safe in both stores (section 2.1).
-
-**Cold start.** Right after a restart the very first history request can still miss the budget
-once (`504`, retried by the client); the next ones take 2–10 ms. The likely cause is that a fresh
-server backend first has to load the catalog entries of the 31 partitions of the window and their
-indexes. In Kubernetes (SIS #4) a readiness
-probe that runs the queries once keeps traffic away until then.
-
-## 9. Capacity against SIS #1
-
-SIS #1 expects at peak **60K match results/s** and **120K reads/s**, half of them Top-100 pages.
-
-- **Writes.** One `RECORD_SQL` per match (an insert and three upserts, one commit) reached
-  2 507/s on a primary limited to 2 CPUs (step 5, reads on the replica), ≈ 1 250/s per core. Even
-  perfect scaling to a 64-core primary gives ~80K/s, barely above the peak, and step 5 shows that a
-  replica cannot replay even 2 500 writes/s while serving reads. One transaction per match is
-  therefore the limit, not the number of servers: the Kafka consumer of SIS #4 writes a batch of
-  hundreds of matches per statement (one round trip and one WAL flush per batch). Batching comes
-  before sharding, as the instructor requires.
-- **History size.** A day of 100K matches takes 23 MB (8 MB table, 15 MB indexes), ≈ 230 B per
-  match. 500M matches a day is ≈ 115 GB a day, ≈ 3.6 TB for the 31-day window on the primary and
-  on every replica: large NVMe disks, not sharding. Days are dropped after the window; keeping a
-  year (as SIS #1 planned for Cassandra) would mean detaching old partitions to cheap storage.
-- **Reads.** One server with 2 CPUs served ~3 700 Top-100 name lookups/s (step 2) or ~1 200
-  history pages/s (step 4); a replica of the same size serves about as much. 60K Top-100 pages/s
-  would need dozens of such replicas, which is why
-  SIS #1 caches the Top-100 with names for a few seconds: the cache (SIS #4) turns 60K reads/s
-  into a handful of queries.
-
-## 10. Code changes in SIS #3
+## 9. Code changes in SIS #4
 
 ```
-db/schema.sql                      tables, indexes, partition functions (idempotent)
-deploy/postgres/                   primary init (replication role), replica entrypoint
-deploy/pgbouncer/                  PgBouncer image and config
-docker-compose.yml                 + postgres-primary, postgres-replica, pgbouncer, migrate
 src/leaderboard/
-  history.py                       PostgresMatchHistory: record (one statement), recent matches
-  players.py                       PostgresPlayerDirectory: names of many players in one query
-  service.py                       writes PostgreSQL after Redis; names; history; 7-day limit
-  partitions.py                    PartitionMaintainer: partitions ahead at start-up, then hourly
-  wiring.py                        asyncpg pools (primary, replica), partition maintenance,
-                                   STORAGE_ERRORS for both stores
-  transport/, clients/             GetMatchHistory / GET .../players/{id}/matches, username
-proto/leaderboard/v1/              username = 4 (a new number, compatible), GetMatchHistory
-tests/test_postgres.py             the SQL against a real PostgreSQL (make test-pg)
-tests/test_partitions.py           the hourly partition maintenance, without a database
-bench/run_db_benchmark.py          the five steps above
+  idempotency.py     IdempotencyGuard: the Lua script now only claims the match_id
+  scorelog.py        KafkaScoreLog: idempotent producer, acks=all, linger_ms=0 (measured)
+  events.py          the event on the topic: key game:user, versioned JSON
+  consumer.py        ProjectionConsumer: batches, at-least-once, backoff, poison messages, lag
+  projections.py     RedisProjection (ZADD GT pipeline), PostgresProjection (batched SQL)
+  scoring.py         ScoreCalculator: one composite per window, shared by both projections
+  cache.py           TtlCache (single-flight), CachedPlayerDirectory
+  resilience.py      RateLimiter, CircuitBreaker (with call timeout), Bulkhead, full-jitter backoff
+  protected.py       names degrade, history fails fast
+  ports.py           the interfaces the core depends on
+  service.py         submit = claim + publish; GetTop through the cache; rate limit
+  wiring.py          API process vs consumer processes
+  transport/         RESOURCE_EXHAUSTED / 429 / 503, gRPC health service, load shedding,
+                     max_connection_age, /healthz /readyz /metrics
+deploy/k8s/          kind cluster, Deployments, StatefulSets, HPA, PDB, ConfigMap, Secret
+bench/               run_sis4_benchmark.py, run_k8s_loadtest.py, k8s/loadtest.js (k6)
+tests/               test_cache, test_resilience, test_consumer, async write tests, load shedding
 ```
 
-The service still depends on interfaces, not on PostgreSQL: `MatchHistory` and `PlayerDirectory`
-are protocols in [`service.py`](src/leaderboard/service.py), so the unit and contract tests use
-in-memory versions (the same idea as `fakeredis` in SIS #2), and `tests/test_postgres.py` checks the
-real SQL, including that the history query reads only the partitions of its window and that a
-match after the last prepared day is stored once the partition maintenance has run.
+Tests: 91 unit and contract tests (Kafka replaced by an in-memory log that applies both projections,
+`make test`) and 6 against a real PostgreSQL (`make test-pg`), including a batch with duplicates.
 
-## 11. Running
+## 10. Running
 
 ```bash
-make install            # virtualenv + dependencies (Python 3.12+)
-make up                 # Redis, PostgreSQL primary + replica, PgBouncer, schema, both servers
-make test               # 62 unit and contract tests; the 5 PostgreSQL tests skip without a DB
-make test-pg            # the SQL against the PostgreSQL of `make up` / `make db-up`
-make lint
+make install && make test           # unit and contract tests
+make up                             # docker-compose: Kafka, both consumers, Redis, PostgreSQL, API
+make bench-sis4                     # the local before/after measurements (~5 min)
+make down
 ```
 
-Benchmark (only the PostgreSQL part runs in Docker; `brew install postgresql` for `psql`):
+Kubernetes (Docker with 8 GB of memory, kind, kubectl, k6):
 
 ```bash
-make db-up              # primary, replica, PgBouncer, schema
-make bench-db           # own database leaderboard_bench: seeds once (~5 min), then the five
-                        # steps (~25 min); results/sis3-db.md, results/sis3-plans/
+make k8s-cluster                    # kind cluster + metrics-server
+make k8s-up                         # build the image, load it into kind, apply deploy/k8s
+make k8s-loadtest                   # k6 ramp 300 -> 3 000 req/s, HPA and CPU sampled (~11 min)
+make k8s-down
 ```
 
-Try the new endpoint (after `make up`):
+## 11. Limitations and next steps
 
-```bash
-curl -s "localhost:8000/v1/games/demo/players/42/matches?limit=5"
-```
-
-Ports: primary `5442`, replica `5443`, PgBouncer `6442` (databases `leaderboard` and
-`leaderboard_replica` for the service, `leaderboard_bench` and `leaderboard_bench_replica` for the
-benchmark), Redis `6380`, gRPC `50051`, REST `8000`. Credentials are development
-defaults (`leaderboard` / `leaderboard`) and are not meant for anything else.
-
-## 12. Limitations and next steps (SIS #4)
-
-- Writes are one transaction per match. At the SIS #1 peak they have to be batched: the Kafka
-  consumer of SIS #4 inserts hundreds of matches per statement, which also removes the dual write.
-- One replica, asynchronous, manual failover; Patroni and more replicas in SIS #4.
-- Names are read on every `GetTop`; the SIS #1 cache of the Top-100 with names belongs to SIS #4.
-- The measurements share a laptop with other applications (section 7); the ratios between
-  variants are what the report relies on, not the absolute numbers.
-
+- One Kafka broker and one PostgreSQL in the cluster; production needs 3 brokers
+  (`min.insync.replicas = 2`) and the replicas and PgBouncer of SIS #3 (an operator such as
+  CloudNativePG), plus Patroni-style failover.
+- The consumers scale by hand; their natural autoscaling signal is consumer lag, not CPU (KEDA's
+  Kafka scaler), capped by the 8 partitions.
+- The whole cluster runs on one laptop: the absolute capacity (~1 800 req/s) is the laptop's;
+  the method, the failure modes and the ratios between variants are what carries over.
+- `GetPlayerStanding` is not cached (SIS #1 planned 2 s); it was the request most often hit by
+  timeouts at the peak (18 % of its calls against 2 % for `GetTop`).
+- A rate limit per process lets a game send N times the rate through N pods; a cluster-wide limit
+  would need a shared counter in Redis.
