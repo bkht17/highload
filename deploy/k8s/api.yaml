@@ -1,0 +1,98 @@
+# The gRPC API: stateless, so it scales horizontally under the HorizontalPodAutoscaler.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leaderboard-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: leaderboard-api}
+  strategy:
+    # Rolling update: one extra pod at a time, never below the current capacity.
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      labels: {app: leaderboard-api}
+    spec:
+      # Longer than SHUTDOWN_DRAIN_SECONDS + the 5 s grace of the gRPC server.
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: api
+          image: leaderboard:sis4
+          imagePullPolicy: IfNotPresent
+          command: ["leaderboard-grpc"]
+          envFrom:
+            - configMapRef: {name: leaderboard-config}
+            - secretRef: {name: leaderboard-secrets}
+          ports:
+            - {name: grpc, containerPort: 50051}
+            - {name: metrics, containerPort: 9100}
+          # The HPA counts utilisation against the request: 70 % of 500m = 350m per pod. One
+          # Python process runs one event loop, so it cannot use more than one core; a limit of
+          # one core leaves it that core. The first load test ran with 250m / 500m: pods were
+          # throttled at half a core, answered the health check too late and were restarted
+          # (results/sis4-k8s-before.md).
+          resources:
+            requests: {cpu: 500m, memory: 128Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          # Native gRPC probes against grpc.health.v1 (grpc_server.py sets the status).
+          # Readiness is quick to take an overloaded pod out of the Service (load goes to the
+          # others) and to put it back. Liveness only restarts a pod that stays unresponsive
+          # for a minute: restarting a pod because it is busy moves its load onto the others,
+          # which then miss their probes too (the cascade of the first load test).
+          startupProbe:
+            grpc: {port: 50051}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: leaderboard-api
+spec:
+  type: NodePort
+  selector: {app: leaderboard-api}
+  ports:
+    - {name: grpc, port: 50051, targetPort: 50051, nodePort: 30051}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: leaderboard-api
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: leaderboard-api}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+  behavior:
+    # Scale up at once (a load spike must not wait), down slowly (no flapping after a spike).
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{type: Pods, value: 2, periodSeconds: 15}]
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies: [{type: Pods, value: 1, periodSeconds: 30}]
+---
+# Voluntary disruptions (node drain, upgrade) never take the API below one pod.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: leaderboard-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: leaderboard-api}

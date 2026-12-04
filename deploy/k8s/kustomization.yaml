@@ -1,0 +1,12 @@
+# `kubectl apply -k deploy/k8s` (after `make k8s-cluster`, see the Makefile).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: leaderboard
+resources:
+  - namespace.yaml
+  - config.yaml
+  - redis.yaml
+  - postgres.yaml
+  - kafka.yaml
+  - api.yaml
+  - consumers.yaml

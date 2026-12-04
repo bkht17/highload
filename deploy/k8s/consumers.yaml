@@ -1,0 +1,63 @@
+# The two consumer groups of the score log. Each scales up to the 8 partitions of the topic;
+# its natural autoscaling signal is consumer lag, not CPU (KEDA's Kafka scaler, next step).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-updater
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: redis-updater}
+  template:
+    metadata:
+      labels: {app: redis-updater}
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: consumer
+          image: leaderboard:sis4
+          imagePullPolicy: IfNotPresent
+          command: ["leaderboard-consumer", "redis"]
+          envFrom:
+            - configMapRef: {name: leaderboard-config}
+            - secretRef: {name: leaderboard-secrets}
+          ports: [{name: metrics, containerPort: 9100}]
+          resources:
+            requests: {cpu: 200m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          livenessProbe:
+            httpGet: {path: /metrics, port: 9100}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pg-writer
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: pg-writer}
+  template:
+    metadata:
+      labels: {app: pg-writer}
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: consumer
+          image: leaderboard:sis4
+          imagePullPolicy: IfNotPresent
+          command: ["leaderboard-consumer", "postgres"]
+          envFrom:
+            - configMapRef: {name: leaderboard-config}
+            - secretRef: {name: leaderboard-secrets}
+          ports: [{name: metrics, containerPort: 9100}]
+          resources:
+            requests: {cpu: 200m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          livenessProbe:
+            httpGet: {path: /metrics, port: 9100}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6

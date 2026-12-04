@@ -1,0 +1,56 @@
+# The system of record, as a StatefulSet with its own volume: the pod keeps its name
+# (postgres-0) and its data across restarts. One server on a laptop; the replica and PgBouncer
+# of SIS #3 run in docker-compose. The schema comes from the ConfigMap `schema`
+# (`make k8s-up` creates it from db/schema.sql) and runs once, on an empty volume.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          args: ["-c", "max_connections=200", "-c", "shared_buffers=128MB"]
+          env:
+            - {name: POSTGRES_USER, value: leaderboard}
+            - {name: POSTGRES_DB, value: leaderboard}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: leaderboard-secrets, key: POSTGRES_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          resources:
+            requests: {cpu: 500m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "leaderboard", "-d", "leaderboard"]}
+            periodSeconds: 2
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: schema, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: schema
+          configMap: {name: schema}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]

@@ -1,0 +1,12 @@
+# One-node kind cluster for the SIS #4 load test: the node is a Docker container, so the whole
+# cluster runs on the laptop. NodePort 30051 (the gRPC Service) is published on localhost:30051
+# for k6, which runs outside the cluster like real clients do.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: leaderboard
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30051
+        hostPort: 30051
+        protocol: TCP

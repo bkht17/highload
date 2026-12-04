@@ -1,0 +1,25 @@
+# Settings shared by the API and the consumers (src/leaderboard/config.py reads them).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: leaderboard-config
+data:
+  REDIS_URL: redis://redis:6379/0
+  KAFKA_BOOTSTRAP_SERVERS: kafka-0.kafka:9092
+  SCORE_TOPIC: score-events
+  # Ten connections per pod: up to 6 API pods and the writer stay far below max_connections.
+  DATABASE_POOL_SIZE: "10"
+  # After SIGTERM the pod reports NOT_SERVING and keeps answering for 5 s, long enough for the
+  # readiness probe (every 2 s) to take it out of the Service before it stops.
+  SHUTDOWN_DRAIN_SECONDS: "5"
+  GRPC_MAX_CONNECTION_AGE_SECONDS: "30"
+---
+# Development credentials; a real cluster would take them from a secret store.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: leaderboard-secrets
+type: Opaque
+stringData:
+  DATABASE_URL: postgresql://leaderboard:leaderboard@postgres:5432/leaderboard
+  POSTGRES_PASSWORD: leaderboard
