@@ -1,17 +1,31 @@
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
+from fakeredis import FakeAsyncRedis
 
 from leaderboard.domain import (
     IdempotencyConflictError,
     InvalidRequestError,
     PlayerNotRankedError,
+    RateLimitedError,
     SubmitResult,
     Window,
 )
+from leaderboard.history import ScoredMatch
 from leaderboard.service import LeaderboardService
-from tests.conftest import NOW, InMemoryMatchHistory, submission
+from leaderboard.wiring import build_service
+from tests.conftest import (
+    NOW,
+    TEST_SETTINGS,
+    USERNAMES,
+    FixedClock,
+    InMemoryMatchHistory,
+    InMemoryPlayerDirectory,
+    InMemoryScoreLog,
+    submission,
+)
 
 
 async def test_submitted_score_appears_in_every_window(service: LeaderboardService) -> None:
@@ -203,7 +217,7 @@ async def test_history_lists_the_latest_matches_of_the_window(
         await service.submit_score(submission(match_id=f"m-{days_ago}", played_at=played_at))
     # Recorded long ago, before the 7-day limit on new results: outside the 30-day window.
     old = submission(match_id="m-old", played_at=NOW - timedelta(days=40))
-    await history.record(old, [])
+    await history.record_many([ScoredMatch(old, [])])
 
     matches = await service.history("arena", user_id=1, limit=2)
 
@@ -215,3 +229,61 @@ async def test_history_lists_the_latest_matches_of_the_window(
 async def test_history_limit_is_enforced(service: LeaderboardService, limit: int) -> None:
     with pytest.raises(InvalidRequestError):
         await service.history("arena", user_id=1, limit=limit)
+
+
+async def test_leaderboard_shows_a_match_only_after_the_consumers_apply_it(
+    service: LeaderboardService, score_log: InMemoryScoreLog
+) -> None:
+    score_log.deliver = False  # Kafka has the match, the consumers have not read it yet
+    result = await service.submit_score(submission(user_id=10, score=500))
+
+    assert result == SubmitResult(replayed=False)
+    assert (await service.top("arena", Window.DAILY, limit=10, offset=0)).entries == []
+    await score_log.drain()
+    assert [
+        entry.user_id for entry in (await service.top("arena", Window.DAILY, 10, 0)).entries
+    ] == [10]
+
+
+async def test_a_replay_is_published_again_and_a_conflict_is_not(
+    service: LeaderboardService, score_log: InMemoryScoreLog
+) -> None:
+    score_log.deliver = False
+    await service.submit_score(submission())
+    await service.submit_score(submission())
+    with pytest.raises(IdempotencyConflictError):
+        await service.submit_score(submission(score=999))
+
+    # The repeat covers a first attempt that claimed the match_id but never reached Kafka.
+    assert [event.score for event in score_log.published] == [100, 100]
+
+
+async def test_a_game_server_over_its_rate_is_refused(
+    redis: FakeAsyncRedis, history: InMemoryMatchHistory, score_log: InMemoryScoreLog
+) -> None:
+    settings = replace(TEST_SETTINGS, write_rate_limit=1.0, write_burst=2.0)
+    limited = build_service(
+        redis, score_log, history, InMemoryPlayerDirectory(USERNAMES), settings, FixedClock(NOW)
+    )
+    await limited.submit_score(submission(match_id="m-1"))
+    await limited.submit_score(submission(match_id="m-2"))
+
+    with pytest.raises(RateLimitedError):
+        await limited.submit_score(submission(match_id="m-3"))
+    assert len(score_log.published) == 0  # delivered ones are drained; the refused one never sent
+
+
+async def test_top_page_is_served_from_the_cache_within_its_ttl(
+    redis: FakeAsyncRedis, history: InMemoryMatchHistory, score_log: InMemoryScoreLog
+) -> None:
+    players = InMemoryPlayerDirectory(USERNAMES)
+    settings = replace(TEST_SETTINGS, top_cache_ttl=60.0)
+    cached = build_service(redis, score_log, history, players, settings, FixedClock(NOW))
+    await cached.submit_score(submission(user_id=1, score=100))
+
+    first = await cached.top("arena", Window.DAILY, limit=10, offset=0)
+    await cached.submit_score(submission(match_id="m-2", user_id=2, score=900))
+    second = await cached.top("arena", Window.DAILY, limit=10, offset=0)
+
+    assert second == first  # stale by design for up to the TTL (1 s in production)
+    assert players.queries == 1

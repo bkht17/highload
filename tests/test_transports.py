@@ -45,10 +45,12 @@ class SlowService(LeaderboardService):
 
 
 @asynccontextmanager
-async def serve_grpc(service: LeaderboardService, request_timeout: float) -> AsyncIterator[str]:
+async def serve_grpc(
+    service: LeaderboardService, request_timeout: float, max_inflight: int = 64
+) -> AsyncIterator[str]:
     """Starts a gRPC server on a free port and yields its address."""
     server = grpc.aio.server()
-    servicer = LeaderboardServicer(service, request_timeout)
+    servicer = LeaderboardServicer(service, request_timeout, max_inflight)
     pb_grpc.add_LeaderboardServiceServicer_to_server(servicer, server)
     port = server.add_insecure_port("127.0.0.1:0")
     await server.start()
@@ -216,3 +218,21 @@ async def test_rest_server_enforces_its_budget_and_the_client_retries() -> None:
 
     assert raised.value.response.status_code == 504
     assert slow_service.calls == FAST_RETRIES.max_attempts
+
+
+async def test_grpc_server_sheds_calls_beyond_its_inflight_limit() -> None:
+    slow_service = SlowService()
+    async with serve_grpc(slow_service, request_timeout=0.3, max_inflight=1) as target:
+        channel = grpc.aio.insecure_channel(target)
+        stub = pb_grpc.LeaderboardServiceStub(channel)
+        request = pb.GetTopRequest(game_id="arena", window=pb.WINDOW_DAILY)
+        first = asyncio.ensure_future(stub.GetTop(request))
+        await asyncio.sleep(0.05)  # the first call now holds the only slot
+        with pytest.raises(grpc.aio.AioRpcError) as raised:
+            await stub.GetTop(request)
+        with pytest.raises(grpc.aio.AioRpcError):
+            await first  # ends with the budget
+        await channel.close()
+
+    assert raised.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+    assert slow_service.calls == 1

@@ -7,12 +7,14 @@ import httpx
 
 from leaderboard.clients.retry import Retrier, RetryPolicy
 from leaderboard.domain import (
+    DependencyUnavailableError,
     IdempotencyConflictError,
     InvalidRequestError,
     LeaderboardError,
     MatchRecord,
     PlayerNotRankedError,
     PlayerStanding,
+    RateLimitedError,
     ScoreSubmission,
     SubmitResult,
     TopPage,
@@ -27,11 +29,14 @@ from leaderboard.transport.rest_schemas import (
 )
 
 DEFAULT_POOL_SIZE = 64
-RETRYABLE_STATUSES = frozenset({502, 503, 504})
+# 429 is the rate limiter's answer: worth a retry after a backoff pause.
+RETRYABLE_STATUSES = frozenset({429, 502, 503, 504})
 ERROR_BY_STATUS: dict[int, type[LeaderboardError]] = {
     400: InvalidRequestError,
     404: PlayerNotRankedError,
     409: IdempotencyConflictError,
+    429: RateLimitedError,
+    503: DependencyUnavailableError,
 }
 
 

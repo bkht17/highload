@@ -5,13 +5,16 @@ from datetime import UTC
 import grpc
 
 from leaderboard.domain import (
+    DependencyUnavailableError,
     IdempotencyConflictError,
     InvalidRequestError,
     LeaderboardError,
     MatchRecord,
+    OverloadedError,
     PlayerNotRankedError,
     PlayerStanding,
     RankedEntry,
+    RateLimitedError,
     ScoreSubmission,
     TopPage,
     Window,
@@ -29,6 +32,9 @@ STATUS_BY_ERROR: dict[type[LeaderboardError], grpc.StatusCode] = {
     InvalidRequestError: grpc.StatusCode.INVALID_ARGUMENT,
     IdempotencyConflictError: grpc.StatusCode.ALREADY_EXISTS,
     PlayerNotRankedError: grpc.StatusCode.NOT_FOUND,
+    RateLimitedError: grpc.StatusCode.RESOURCE_EXHAUSTED,
+    OverloadedError: grpc.StatusCode.RESOURCE_EXHAUSTED,
+    DependencyUnavailableError: grpc.StatusCode.UNAVAILABLE,
 }
 ERROR_BY_STATUS: dict[grpc.StatusCode, type[LeaderboardError]] = {
     code: error for error, code in STATUS_BY_ERROR.items()

@@ -80,3 +80,17 @@ class IdempotencyConflictError(LeaderboardError):
 
 class PlayerNotRankedError(LeaderboardError):
     """The player has no score in the requested window and period."""
+
+
+class RateLimitedError(LeaderboardError):
+    """The caller sends faster than its share of capacity; it should slow down and retry."""
+
+
+class DependencyUnavailableError(LeaderboardError):
+    """A dependency is failing or saturated and the request was refused without waiting for it
+    (open circuit breaker, full bulkhead). Like a storage error, it is worth retrying later."""
+
+
+class OverloadedError(LeaderboardError):
+    """The process already serves as many requests as it can; this one is shed at once instead of
+    queueing behind them. Unlike a rate limit, it is about the server's capacity, not the caller."""

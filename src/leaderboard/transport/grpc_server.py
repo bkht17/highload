@@ -7,9 +7,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import grpc
+from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+from prometheus_client import start_http_server
 
 from leaderboard.config import Settings
-from leaderboard.domain import LeaderboardError
+from leaderboard.domain import LeaderboardError, OverloadedError
+from leaderboard.resilience import Bulkhead
 from leaderboard.service import (
     DEFAULT_HISTORY_SIZE,
     DEFAULT_NEIGHBORS,
@@ -33,9 +36,16 @@ SHUTDOWN_GRACE_SECONDS = 5
 
 
 class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
-    def __init__(self, service: LeaderboardService, request_timeout: float) -> None:
+    def __init__(
+        self, service: LeaderboardService, request_timeout: float, max_inflight: int
+    ) -> None:
         self._service = service
         self._request_timeout = request_timeout
+        # Load shedding: past `max_inflight` concurrent calls the next one is refused at once
+        # (RESOURCE_EXHAUSTED, retried by clients with backoff) instead of queueing on the event
+        # loop. A queue there delays every call, the health checks included, until Kubernetes
+        # takes a busy pod for a dead one and restarts it. The health service is not counted.
+        self._admission = Bulkhead("grpc-server", max_inflight, refusal=OverloadedError)
 
     async def SubmitScore(  # noqa: N802 - method names come from the .proto contract
         self, request: pb.SubmitScoreRequest, context: grpc.aio.ServicerContext
@@ -76,7 +86,7 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
     async def _guard(self, context: grpc.aio.ServicerContext) -> AsyncIterator[None]:
         """Applies the time budget and turns domain/storage errors into gRPC status codes."""
         try:
-            async with asyncio.timeout(self._budget(context)):
+            async with self._admission.slot(), asyncio.timeout(self._budget(context)):
                 yield
         except TimeoutError:
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "request budget exhausted")
@@ -96,15 +106,40 @@ class LeaderboardServicer(pb_grpc.LeaderboardServiceServicer):
 
 async def serve(settings: Settings) -> None:
     async with open_service(settings) as service:
-        server = grpc.aio.server()
-        servicer = LeaderboardServicer(service, settings.request_timeout)
+        server = grpc.aio.server(options=_server_options(settings))
+        servicer = LeaderboardServicer(
+            service, settings.request_timeout, settings.max_inflight_requests
+        )
         pb_grpc.add_LeaderboardServiceServicer_to_server(servicer, server)
+        # The standard gRPC health service: Kubernetes probes it natively (grpc probes).
+        health_servicer = health.aio.HealthServicer()
+        health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
         server.add_insecure_port(f"[::]:{settings.grpc_port}")
         await server.start()
+        await health_servicer.set(health.OVERALL_HEALTH, health_pb2.HealthCheckResponse.SERVING)
         logger.info("gRPC server listening on port %s", settings.grpc_port)
 
         await _wait_for_shutdown_signal()
+        # Graceful shutdown: report NOT_SERVING first, so the readiness probe takes the pod out
+        # of the Service while it still answers; then stop taking calls and let the ones in
+        # flight finish within the grace period.
+        await health_servicer.set(health.OVERALL_HEALTH, health_pb2.HealthCheckResponse.NOT_SERVING)
+        await asyncio.sleep(settings.shutdown_drain_seconds)
         await server.stop(SHUTDOWN_GRACE_SECONDS)
+
+
+def _server_options(settings: Settings) -> list[tuple[str, int]]:
+    """gRPC keeps one HTTP/2 connection per client and sends every call over it, while a
+    Kubernetes Service balances connections, not calls: a pod added by the autoscaler would get
+    no traffic from clients that are already connected. Closing each connection after
+    max_connection_age (with a grace period for the calls in flight) makes clients reconnect
+    and spread over the pods that exist by then. An L7 balancer (Envoy, a service mesh) would
+    balance per call instead."""
+    age_ms = int(settings.grpc_max_connection_age * 1000)
+    return [
+        ("grpc.max_connection_age_ms", age_ms),
+        ("grpc.max_connection_age_grace_ms", SHUTDOWN_GRACE_SECONDS * 1000),
+    ]
 
 
 async def _wait_for_shutdown_signal() -> None:
@@ -117,7 +152,9 @@ async def _wait_for_shutdown_signal() -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(serve(Settings.from_env()))
+    settings = Settings.from_env()
+    start_http_server(settings.metrics_port)
+    asyncio.run(serve(settings))
 
 
 if __name__ == "__main__":

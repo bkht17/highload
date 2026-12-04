@@ -2,10 +2,9 @@
 
 import hashlib
 import re
-from collections.abc import Collection
-from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from datetime import UTC, timedelta
 
+from leaderboard.cache import TtlCache
 from leaderboard.domain import (
     IdempotencyConflictError,
     InvalidRequestError,
@@ -18,10 +17,12 @@ from leaderboard.domain import (
     TopPage,
     Window,
 )
-from leaderboard.idempotency import IdempotentScoreWriter, WriteOutcome
+from leaderboard.idempotency import IdempotencyGuard, WriteOutcome
 from leaderboard.periods import Period, PeriodResolver
+from leaderboard.ports import Clock, MatchHistoryReader, PlayerDirectory, ScoreLog
 from leaderboard.ranking import TieBreakEncoder
 from leaderboard.repository import LeaderboardRepository, StoredScore
+from leaderboard.resilience import RateLimiter
 
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 100
@@ -38,67 +39,49 @@ MAX_RESULT_AGE = timedelta(days=7)
 HISTORY_WINDOW = timedelta(days=30)
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-
-class Clock(Protocol):
-    def now(self) -> datetime: ...
-
-
-class MatchHistory(Protocol):
-    """Durable record of every accepted match and each best result (PostgreSQL)."""
-
-    async def record(
-        self, submission: ScoreSubmission, scores: list[tuple[Period, int]]
-    ) -> None: ...
-
-    async def recent(
-        self, game_id: str, user_id: int, since: datetime, until: datetime, limit: int
-    ) -> list[MatchRecord]: ...
-
-
-class PlayerDirectory(Protocol):
-    async def usernames(self, user_ids: Collection[int]) -> dict[int, str]: ...
-
-
-class SystemClock:
-    def now(self) -> datetime:
-        return datetime.now(UTC)
+type TopPageKey = tuple[str, Window, str, int, int]
 
 
 class LeaderboardService:
     def __init__(
         self,
         repository: LeaderboardRepository,
-        writer: IdempotentScoreWriter,
-        history: MatchHistory,
+        guard: IdempotencyGuard,
+        log: ScoreLog,
+        history: MatchHistoryReader,
         players: PlayerDirectory,
         periods: PeriodResolver,
         encoder: TieBreakEncoder,
         clock: Clock,
+        top_cache: TtlCache[TopPageKey, TopPage],
+        write_limiter: RateLimiter,
     ) -> None:
         self._repository = repository
-        self._writer = writer
+        self._guard = guard
+        self._log = log
         self._history = history
         self._players = players
         self._periods = periods
         self._encoder = encoder
         self._clock = clock
+        self._top_cache = top_cache
+        self._write_limiter = write_limiter
 
     async def submit_score(self, submission: ScoreSubmission) -> SubmitResult:
+        """Accepts a match once it is durable in Kafka; the leaderboard and the history are
+        updated by the consumers within the SIS #1 freshness budget of 2 s (202 Accepted)."""
         self._validate_submission(submission)
-        scores = [self._composite_for(window, submission) for window in Window]
-        outcome = await self._writer.write_once(
+        self._write_limiter.check(submission.game_id)
+        outcome = await self._guard.claim(
             idempotency_key=f"{submission.game_id}:{submission.match_id}",
             fingerprint=self._fingerprint(submission),
-            game_id=submission.game_id,
-            user_id=submission.user_id,
-            scores=scores,
         )
         if outcome is WriteOutcome.CONFLICT:
             raise IdempotencyConflictError("match_id was already used with a different payload")
-        # Redis has accepted the match as new or as a repeat of the same payload; both are written
-        # to PostgreSQL, where the write is idempotent too. A retry after a failure between the two
-        # stores therefore completes the PostgreSQL copy instead of skipping it.
-        await self._history.record(submission, scores)
+        # A replay is published again on purpose: if the first attempt claimed the match_id and
+        # then failed to reach Kafka, the retry is the only chance to publish it. The consumers
+        # are idempotent, so a match that did reach Kafka twice changes nothing.
+        await self._log.publish(submission)
         return SubmitResult(replayed=outcome is WriteOutcome.REPLAYED)
 
     async def top(self, game_id: str, window: Window, limit: int, offset: int) -> TopPage:
@@ -108,6 +91,12 @@ class LeaderboardService:
             raise InvalidRequestError(f"offset + limit must not exceed {MAX_PAGE_DEPTH}")
 
         period = self._current_period(window)
+        key = (game_id, window, period.label, offset, limit)
+        return await self._top_cache.get_or_load(
+            key, lambda: self._load_top(game_id, period, offset, limit)
+        )
+
+    async def _load_top(self, game_id: str, period: Period, offset: int, limit: int) -> TopPage:
         rows = await self._repository.page(game_id, period, offset, limit)
         names = await self._players.usernames([row.user_id for row in rows])
         return TopPage(period.label, self._to_entries(rows, offset, names))
@@ -151,11 +140,6 @@ class LeaderboardService:
 
     def _current_period(self, window: Window) -> Period:
         return self._periods.resolve(window, self._clock.now())
-
-    def _composite_for(self, window: Window, submission: ScoreSubmission) -> tuple[Period, int]:
-        period = self._periods.resolve(window, submission.played_at)
-        elapsed = period.elapsed_seconds(submission.played_at)
-        return period, self._encoder.encode(submission.score, period, elapsed)
 
     def _to_entries(
         self, rows: list[StoredScore], first_index: int, names: dict[int, str]

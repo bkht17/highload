@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Collection, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -7,7 +7,12 @@ from fakeredis import FakeAsyncRedis
 
 from leaderboard.config import Settings
 from leaderboard.domain import MatchRecord, ScoreSubmission
-from leaderboard.periods import Period
+from leaderboard.history import ScoredMatch
+from leaderboard.periods import PeriodResolver
+from leaderboard.projections import PostgresProjection, RedisProjection
+from leaderboard.ranking import TieBreakEncoder
+from leaderboard.repository import LeaderboardRepository
+from leaderboard.scoring import ScoreCalculator
 from leaderboard.service import LeaderboardService
 from leaderboard.wiring import build_service
 
@@ -16,6 +21,8 @@ BASE_SUBMISSION = ScoreSubmission(
     game_id="arena", match_id="m-1", user_id=1, score=100, played_at=NOW
 )
 USERNAMES = {1: "alice", 2: "bob", 10: "judy"}
+# The caches would hide a write from the read right after it; they are tested on their own.
+TEST_SETTINGS = Settings(top_cache_ttl=0.0, names_cache_ttl=0.0)
 
 
 class FixedClock:
@@ -34,12 +41,13 @@ class InMemoryMatchHistory:
         self.events: dict[tuple[str, str, datetime], ScoreSubmission] = {}
         self.best: dict[tuple[str, str, str, int], int] = {}
 
-    async def record(self, submission: ScoreSubmission, scores: list[tuple[Period, int]]) -> None:
-        key = (submission.game_id, submission.match_id, submission.played_at)
-        self.events.setdefault(key, submission)
-        for period, composite in scores:
-            board = (submission.game_id, period.window.value, period.label, submission.user_id)
-            self.best[board] = max(self.best.get(board, composite), composite)
+    async def record_many(self, matches: Sequence[ScoredMatch]) -> None:
+        for submission, scores in matches:
+            key = (submission.game_id, submission.match_id, submission.played_at)
+            self.events.setdefault(key, submission)
+            for period, composite in scores:
+                board = (submission.game_id, period.window.value, period.label, submission.user_id)
+                self.best[board] = max(self.best.get(board, composite), composite)
 
     async def recent(
         self, game_id: str, user_id: int, since: datetime, until: datetime, limit: int
@@ -57,13 +65,40 @@ class InMemoryMatchHistory:
 class InMemoryPlayerDirectory:
     def __init__(self, names: dict[int, str]) -> None:
         self._names = names
+        self.queries = 0
 
     async def usernames(self, user_ids: Collection[int]) -> dict[int, str]:
+        self.queries += 1
         return {user_id: self._names[user_id] for user_id in user_ids if user_id in self._names}
+
+
+class InMemoryScoreLog:
+    """Stands in for Kafka plus both consumers: every published match is applied to the Redis
+    and PostgreSQL projections at once, as if consumer lag were zero. With `deliver=False` the
+    matches only queue up, as when the consumers are behind or stopped."""
+
+    def __init__(self, projections: Sequence[RedisProjection | PostgresProjection]) -> None:
+        self._projections = projections
+        self.published: list[ScoreSubmission] = []
+        self.deliver = True
+
+    async def publish(self, submission: ScoreSubmission) -> None:
+        self.published.append(submission)
+        if self.deliver:
+            await self.drain()
+
+    async def drain(self) -> None:
+        pending, self.published = self.published, []
+        for projection in self._projections:
+            await projection.apply(pending)
 
 
 def submission(**changes: object) -> ScoreSubmission:
     return replace(BASE_SUBMISSION, **changes)
+
+
+def calculator(settings: Settings = TEST_SETTINGS) -> ScoreCalculator:
+    return ScoreCalculator(PeriodResolver(settings.game_epoch), TieBreakEncoder())
 
 
 @pytest.fixture
@@ -79,7 +114,24 @@ def history() -> InMemoryMatchHistory:
 
 
 @pytest.fixture
-def service(redis: FakeAsyncRedis, history: InMemoryMatchHistory) -> LeaderboardService:
+def score_log(redis: FakeAsyncRedis, history: InMemoryMatchHistory) -> InMemoryScoreLog:
+    return InMemoryScoreLog(
+        [
+            RedisProjection(LeaderboardRepository(redis), calculator()),
+            PostgresProjection(history, calculator()),
+        ]
+    )
+
+
+@pytest.fixture
+def service(
+    redis: FakeAsyncRedis, history: InMemoryMatchHistory, score_log: InMemoryScoreLog
+) -> LeaderboardService:
     return build_service(
-        redis, history, InMemoryPlayerDirectory(USERNAMES), Settings(), FixedClock(NOW)
+        redis,
+        score_log,
+        history,
+        InMemoryPlayerDirectory(USERNAMES),
+        TEST_SETTINGS,
+        FixedClock(NOW),
     )

@@ -14,7 +14,7 @@ import asyncpg
 import pytest
 
 from leaderboard.domain import Window
-from leaderboard.history import RECENT_SQL, PostgresMatchHistory
+from leaderboard.history import RECENT_SQL, PostgresMatchHistory, ScoredMatch
 from leaderboard.partitions import PartitionMaintainer
 from leaderboard.periods import Period, PeriodResolver
 from leaderboard.players import PostgresPlayerDirectory
@@ -58,10 +58,11 @@ def scores_for(score: int) -> list[tuple[Period, int]]:
 async def test_record_stores_a_match_once_and_only_raises_the_best(
     history: PostgresMatchHistory, pool: asyncpg.Pool, game_id: str
 ) -> None:
-    first = submission(game_id=game_id, match_id="m-1", score=100)
-    await history.record(first, scores_for(100))
-    await history.record(first, scores_for(100))
-    await history.record(submission(game_id=game_id, match_id="m-2", score=50), scores_for(50))
+    first = ScoredMatch(submission(game_id=game_id, match_id="m-1", score=100), scores_for(100))
+    await history.record_many([first])
+    await history.record_many([first])  # a batch redelivered by Kafka
+    second = submission(game_id=game_id, match_id="m-2", score=50)
+    await history.record_many([ScoredMatch(second, scores_for(50))])
 
     events = await pool.fetchval("SELECT count(*) FROM score_events WHERE game_id = $1", game_id)
     best = await pool.fetch(
@@ -71,14 +72,29 @@ async def test_record_stores_a_match_once_and_only_raises_the_best(
     assert [ENCODER.decode(row["composite"]) for row in best] == [100, 100, 100]
 
 
+async def test_one_batch_holds_duplicates_and_several_results_of_one_player(
+    history: PostgresMatchHistory, pool: asyncpg.Pool, game_id: str
+) -> None:
+    low = ScoredMatch(submission(game_id=game_id, match_id="m-1", score=100), scores_for(100))
+    high = ScoredMatch(submission(game_id=game_id, match_id="m-2", score=300), scores_for(300))
+
+    await history.record_many([low, high, low])
+
+    events = await pool.fetchval("SELECT count(*) FROM score_events WHERE game_id = $1", game_id)
+    best = await pool.fetch(
+        "SELECT composite FROM best_scores WHERE game_id = $1 AND user_id = 1", game_id
+    )
+    assert events == 2
+    assert [ENCODER.decode(row["composite"]) for row in best] == [300, 300, 300]
+
+
 async def test_recent_returns_the_newest_matches_after_the_bound(
     history: PostgresMatchHistory, game_id: str
 ) -> None:
     for days_ago in (0, 1, 2, 35):
         played_at = NOW - timedelta(days=days_ago)
-        await history.record(
-            submission(game_id=game_id, match_id=f"m-{days_ago}", played_at=played_at), []
-        )
+        match = submission(game_id=game_id, match_id=f"m-{days_ago}", played_at=played_at)
+        await history.record_many([ScoredMatch(match, [])])
 
     since, until = NOW - timedelta(days=30), NOW + timedelta(minutes=5)
     matches = await history.recent(game_id, 1, since, until, limit=2)
@@ -110,10 +126,10 @@ async def test_match_after_the_last_prepared_day_is_stored_once_maintenance_ran(
     match = submission(game_id=game_id, match_id="m-later", played_at=later)
     try:
         with pytest.raises(asyncpg.PostgresError, match="no partition"):
-            await history.record(match, [])
+            await history.record_many([ScoredMatch(match, [])])
 
         await PartitionMaintainer(history, FixedClock(later), STORAGE_ERRORS).ensure()
-        await history.record(match, [])
+        await history.record_many([ScoredMatch(match, [])])
 
         stored = await pool.fetchval(
             "SELECT count(*) FROM score_events WHERE game_id = $1", game_id

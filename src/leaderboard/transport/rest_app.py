@@ -14,13 +14,17 @@ import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, Header, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import make_asgi_app
 
 from leaderboard.config import Settings
 from leaderboard.domain import (
+    DependencyUnavailableError,
     IdempotencyConflictError,
     InvalidRequestError,
     LeaderboardError,
+    OverloadedError,
     PlayerNotRankedError,
+    RateLimitedError,
     ScoreSubmission,
     Window,
 )
@@ -47,9 +51,28 @@ STATUS_BY_ERROR: dict[type[LeaderboardError], int] = {
     InvalidRequestError: status.HTTP_400_BAD_REQUEST,
     IdempotencyConflictError: status.HTTP_409_CONFLICT,
     PlayerNotRankedError: status.HTTP_404_NOT_FOUND,
+    RateLimitedError: status.HTTP_429_TOO_MANY_REQUESTS,
+    DependencyUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    OverloadedError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 router = APIRouter(prefix="/v1/games/{game_id}")
+probes = APIRouter()
+
+
+@probes.get("/healthz")
+async def liveness() -> dict[str, str]:
+    """Liveness: the process answers. Deliberately checks no dependency, so that a Redis
+    outage makes pods unready (out of the load balancer) instead of restarting all of them."""
+    return {"status": "ok"}
+
+
+@probes.get("/readyz")
+async def readiness(request: Request) -> JSONResponse:
+    """Readiness: the service has finished starting (pools open, Kafka producer connected)."""
+    ready = getattr(request.app.state, "service", None) is not None
+    code = status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE
+    return JSONResponse(status_code=code, content={"ready": ready})
 
 
 def get_service(request: Request) -> LeaderboardService:
@@ -125,7 +148,9 @@ async def get_match_history(
 
 async def handle_domain_error(_: Request, error: Exception) -> JSONResponse:
     code = STATUS_BY_ERROR.get(type(error), status.HTTP_400_BAD_REQUEST)
-    return JSONResponse(status_code=code, content={"detail": str(error)})
+    # A rate-limited caller is told when to come back; one second refills the bucket.
+    headers = {"Retry-After": "1"} if isinstance(error, RateLimitedError) else None
+    return JSONResponse(status_code=code, content={"detail": str(error)}, headers=headers)
 
 
 async def handle_validation_error(_: Request, error: Exception) -> JSONResponse:
@@ -158,6 +183,8 @@ def create_app(service_provider: ServiceProvider, request_timeout: float) -> Fas
     app.state.service_provider = service_provider
     app.state.request_timeout = request_timeout
     app.include_router(router)
+    app.include_router(probes)
+    app.mount("/metrics", make_asgi_app())
     app.add_exception_handler(LeaderboardError, handle_domain_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(TimeoutError, handle_timeout)

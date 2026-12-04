@@ -12,7 +12,8 @@ from datetime import date, timedelta
 from typing import Protocol
 
 from leaderboard.history import PARTITIONS_AHEAD
-from leaderboard.service import MAX_RESULT_AGE, Clock
+from leaderboard.ports import Clock
+from leaderboard.service import MAX_RESULT_AGE
 
 # A week of headroom against a one-hour period: many failed attempts in a row before it matters.
 PARTITION_CHECK_INTERVAL = timedelta(hours=1)

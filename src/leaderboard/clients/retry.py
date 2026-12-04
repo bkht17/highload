@@ -10,6 +10,8 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from leaderboard.resilience import full_jitter_backoff
+
 
 @dataclass(frozen=True, slots=True)
 class RetryPolicy:
@@ -27,13 +29,8 @@ class RetryPolicy:
     max_delay: float = 0.1
 
     def backoff(self, attempt: int, rng: random.Random) -> float:
-        """Full jitter: a random pause in [0, min(max_delay, base_delay * 2**attempt)].
-
-        The randomness spreads retries of many clients over time, so a recovering server is
-        not hit by all of them at the same moment (thundering herd).
-        """
-        ceiling = min(self.max_delay, self.base_delay * 2**attempt)
-        return rng.uniform(0, ceiling)
+        """Full jitter, capped at max_delay (see full_jitter_backoff)."""
+        return full_jitter_backoff(attempt, self.base_delay, self.max_delay, rng)
 
 
 class Retrier:
