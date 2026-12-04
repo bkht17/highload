@@ -1,0 +1,2401 @@
+{
+  "date": "2026-12-04T09:44:50+00:00",
+  "k6_summary": {
+    "avg": 67.1682675543191,
+    "p(50)": 31.274333,
+    "p(95)": 246.7475184499999,
+    "p(99)": 465.2584080299999,
+    "max": 1115.302375
+  },
+  "checks": {
+    "passes": 481614,
+    "fails": 48242,
+    "value": 0.9089526210895036
+  },
+  "dropped_iterations": {
+    "count": 460143,
+    "rate": 754.1801544219609
+  },
+  "timeline": [
+    {
+      "start": 0,
+      "requests_per_second": 283.5,
+      "p50_ms": 1.21,
+      "p95_ms": 16.22,
+      "p99_ms": 157.77,
+      "errors_percent": 0.02,
+      "api_pods": 2,
+      "hpa_cpu_percent": 2,
+      "cpu_millicores": {
+        "kafka": 354,
+        "leaderboard-api": 177,
+        "pg-writer": 13,
+        "postgres": 33,
+        "redis": 67,
+        "redis-updater": 15
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 15,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.05,
+      "p95_ms": 3.83,
+      "p99_ms": 11.38,
+      "errors_percent": 0.0,
+      "api_pods": 2,
+      "hpa_cpu_percent": 45,
+      "cpu_millicores": {
+        "kafka": 156,
+        "leaderboard-api": 453,
+        "pg-writer": 240,
+        "postgres": 121,
+        "redis": 51,
+        "redis-updater": 223
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 30,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.07,
+      "p95_ms": 4.93,
+      "p99_ms": 20.24,
+      "errors_percent": 0.0,
+      "api_pods": 2,
+      "hpa_cpu_percent": 45,
+      "cpu_millicores": {
+        "kafka": 83,
+        "leaderboard-api": 359,
+        "pg-writer": 79,
+        "postgres": 52,
+        "redis": 36,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 45,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.06,
+      "p95_ms": 4.12,
+      "p99_ms": 17.08,
+      "errors_percent": 0.0,
+      "api_pods": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 98,
+        "leaderboard-api": 356,
+        "pg-writer": 72,
+        "postgres": 83,
+        "redis": 35,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 60,
+      "requests_per_second": 400.5,
+      "p50_ms": 1.01,
+      "p95_ms": 5.03,
+      "p99_ms": 16.38,
+      "errors_percent": 0.0,
+      "api_pods": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 86,
+        "leaderboard-api": 331,
+        "pg-writer": 63,
+        "postgres": 52,
+        "redis": 37,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 75,
+      "requests_per_second": 406.8,
+      "p50_ms": 1.0,
+      "p95_ms": 65.29,
+      "p99_ms": 290.08,
+      "errors_percent": 0.48,
+      "api_pods": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 349,
+        "pg-writer": 68,
+        "postgres": 53,
+        "redis": 37,
+        "redis-updater": 79
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 90,
+      "requests_per_second": 313.4,
+      "p50_ms": 3.61,
+      "p95_ms": 474.54,
+      "p99_ms": 838.23,
+      "errors_percent": 1.45,
+      "api_pods": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 618,
+        "pg-writer": 113,
+        "postgres": 72,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 105,
+      "requests_per_second": 1061.5,
+      "p50_ms": 1.55,
+      "p95_ms": 82.97,
+      "p99_ms": 159.49,
+      "errors_percent": 0.09,
+      "api_pods": 2,
+      "hpa_cpu_percent": 61,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 1005,
+        "pg-writer": 113,
+        "postgres": 304,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 120,
+      "requests_per_second": 1224.6,
+      "p50_ms": 3.49,
+      "p95_ms": 164.1,
+      "p99_ms": 264.52,
+      "errors_percent": 0.42,
+      "api_pods": 2,
+      "hpa_cpu_percent": 100,
+      "cpu_millicores": {
+        "kafka": 342,
+        "leaderboard-api": 1361,
+        "pg-writer": 193,
+        "postgres": 161,
+        "redis": 109,
+        "redis-updater": 233
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 4.0
+      }
+    },
+    {
+      "start": 135,
+      "requests_per_second": 1437.8,
+      "p50_ms": 11.63,
+      "p95_ms": 161.23,
+      "p99_ms": 303.45,
+      "errors_percent": 0.79,
+      "api_pods": 3,
+      "hpa_cpu_percent": 136,
+      "cpu_millicores": {
+        "kafka": 295,
+        "leaderboard-api": 1833,
+        "pg-writer": 243,
+        "postgres": 227,
+        "redis": 105,
+        "redis-updater": 278
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "start": 150,
+      "requests_per_second": 1583.4,
+      "p50_ms": 4.19,
+      "p95_ms": 115.29,
+      "p99_ms": 262.17,
+      "errors_percent": 2.08,
+      "api_pods": 4,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 317,
+        "leaderboard-api": 2235,
+        "pg-writer": 255,
+        "postgres": 368,
+        "redis": 127,
+        "redis-updater": 285
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "start": 165,
+      "requests_per_second": 1673.3,
+      "p50_ms": 23.04,
+      "p95_ms": 172.69,
+      "p99_ms": 274.01,
+      "errors_percent": 2.5,
+      "api_pods": 4,
+      "hpa_cpu_percent": 161,
+      "cpu_millicores": {
+        "kafka": 318,
+        "leaderboard-api": 2313,
+        "pg-writer": 282,
+        "postgres": 267,
+        "redis": 121,
+        "redis-updater": 333
+      },
+      "consumer_lag": {
+        "redis-updater": 7.0,
+        "pg-writer": 28.0
+      }
+    },
+    {
+      "start": 180,
+      "requests_per_second": 1823.1,
+      "p50_ms": 24.93,
+      "p95_ms": 160.88,
+      "p99_ms": 278.66,
+      "errors_percent": 2.92,
+      "api_pods": 5,
+      "hpa_cpu_percent": 135,
+      "cpu_millicores": {
+        "kafka": 348,
+        "leaderboard-api": 3006,
+        "pg-writer": 273,
+        "postgres": 267,
+        "redis": 126,
+        "redis-updater": 277
+      },
+      "consumer_lag": {
+        "redis-updater": 5.0,
+        "pg-writer": 6.0
+      }
+    },
+    {
+      "start": 195,
+      "requests_per_second": 1737.9,
+      "p50_ms": 33.44,
+      "p95_ms": 179.38,
+      "p99_ms": 323.33,
+      "errors_percent": 6.54,
+      "api_pods": 6,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 439,
+        "leaderboard-api": 4062,
+        "pg-writer": 234,
+        "postgres": 305,
+        "redis": 140,
+        "redis-updater": 259
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 210,
+      "requests_per_second": 1688.1,
+      "p50_ms": 42.4,
+      "p95_ms": 182.62,
+      "p99_ms": 314.92,
+      "errors_percent": 7.49,
+      "api_pods": 6,
+      "hpa_cpu_percent": 143,
+      "cpu_millicores": {
+        "kafka": 319,
+        "leaderboard-api": 4013,
+        "pg-writer": 182,
+        "postgres": 350,
+        "redis": 133,
+        "redis-updater": 220
+      },
+      "consumer_lag": {
+        "redis-updater": 47.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 225,
+      "requests_per_second": 1609.3,
+      "p50_ms": 42.35,
+      "p95_ms": 180.45,
+      "p99_ms": 337.39,
+      "errors_percent": 6.38,
+      "api_pods": 6,
+      "hpa_cpu_percent": 133,
+      "cpu_millicores": {
+        "kafka": 238,
+        "leaderboard-api": 3981,
+        "pg-writer": 143,
+        "postgres": 547,
+        "redis": 136,
+        "redis-updater": 184
+      },
+      "consumer_lag": {
+        "redis-updater": 3.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 240,
+      "requests_per_second": 1428.9,
+      "p50_ms": 44.36,
+      "p95_ms": 272.26,
+      "p99_ms": 515.8,
+      "errors_percent": 8.6,
+      "api_pods": 6,
+      "hpa_cpu_percent": 132,
+      "cpu_millicores": {
+        "kafka": 355,
+        "leaderboard-api": 3994,
+        "pg-writer": 168,
+        "postgres": 341,
+        "redis": 134,
+        "redis-updater": 214
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "start": 255,
+      "requests_per_second": 1106.3,
+      "p50_ms": 77.19,
+      "p95_ms": 295.16,
+      "p99_ms": 537.75,
+      "errors_percent": 16.95,
+      "api_pods": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 302,
+        "leaderboard-api": 3949,
+        "pg-writer": 168,
+        "postgres": 288,
+        "redis": 146,
+        "redis-updater": 201
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 270,
+      "requests_per_second": 1019.1,
+      "p50_ms": 85.54,
+      "p95_ms": 329.16,
+      "p99_ms": 503.27,
+      "errors_percent": 18.4,
+      "api_pods": 6,
+      "hpa_cpu_percent": 135,
+      "cpu_millicores": {
+        "kafka": 247,
+        "leaderboard-api": 4065,
+        "pg-writer": 189,
+        "postgres": 601,
+        "redis": 137,
+        "redis-updater": 170
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 17.0
+      }
+    },
+    {
+      "start": 285,
+      "requests_per_second": 1129.1,
+      "p50_ms": 76.46,
+      "p95_ms": 313.27,
+      "p99_ms": 490.71,
+      "errors_percent": 16.5,
+      "api_pods": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 245,
+        "leaderboard-api": 3940,
+        "pg-writer": 132,
+        "postgres": 661,
+        "redis": 137,
+        "redis-updater": 176
+      },
+      "consumer_lag": {
+        "redis-updater": 15.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "start": 300,
+      "requests_per_second": 1490.2,
+      "p50_ms": 45.7,
+      "p95_ms": 231.01,
+      "p99_ms": 456.9,
+      "errors_percent": 7.06,
+      "api_pods": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 298,
+        "leaderboard-api": 3931,
+        "pg-writer": 165,
+        "postgres": 451,
+        "redis": 164,
+        "redis-updater": 156
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 315,
+      "requests_per_second": 1048.3,
+      "p50_ms": 75.14,
+      "p95_ms": 349.46,
+      "p99_ms": 571.12,
+      "errors_percent": 17.81,
+      "api_pods": 6,
+      "hpa_cpu_percent": 130,
+      "cpu_millicores": {
+        "kafka": 286,
+        "leaderboard-api": 3920,
+        "pg-writer": 146,
+        "postgres": 500,
+        "redis": 157,
+        "redis-updater": 205
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 8.0
+      }
+    },
+    {
+      "start": 330,
+      "requests_per_second": 986.1,
+      "p50_ms": 89.45,
+      "p95_ms": 340.37,
+      "p99_ms": 576.05,
+      "errors_percent": 20.47,
+      "api_pods": 6,
+      "hpa_cpu_percent": 125,
+      "cpu_millicores": {
+        "kafka": 256,
+        "leaderboard-api": 3754,
+        "pg-writer": 148,
+        "postgres": 456,
+        "redis": 144,
+        "redis-updater": 175
+      },
+      "consumer_lag": {
+        "redis-updater": 10.0,
+        "pg-writer": 23.0
+      }
+    },
+    {
+      "start": 345,
+      "requests_per_second": 1148.0,
+      "p50_ms": 65.7,
+      "p95_ms": 305.33,
+      "p99_ms": 516.43,
+      "errors_percent": 14.87,
+      "api_pods": 6,
+      "hpa_cpu_percent": 129,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3872,
+        "pg-writer": 109,
+        "postgres": 803,
+        "redis": 144,
+        "redis-updater": 163
+      },
+      "consumer_lag": {
+        "redis-updater": 11.0,
+        "pg-writer": 8.0
+      }
+    },
+    {
+      "start": 360,
+      "requests_per_second": 1245.1,
+      "p50_ms": 61.03,
+      "p95_ms": 285.79,
+      "p99_ms": 518.92,
+      "errors_percent": 11.24,
+      "api_pods": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3953,
+        "pg-writer": 132,
+        "postgres": 456,
+        "redis": 146,
+        "redis-updater": 158
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 33.0
+      }
+    },
+    {
+      "start": 375,
+      "requests_per_second": 1067.5,
+      "p50_ms": 73.92,
+      "p95_ms": 329.31,
+      "p99_ms": 616.22,
+      "errors_percent": 15.53,
+      "api_pods": 6,
+      "hpa_cpu_percent": 128,
+      "cpu_millicores": {
+        "kafka": 288,
+        "leaderboard-api": 3860,
+        "pg-writer": 168,
+        "postgres": 456,
+        "redis": 146,
+        "redis-updater": 178
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 21.0
+      }
+    },
+    {
+      "start": 390,
+      "requests_per_second": 1264.0,
+      "p50_ms": 63.68,
+      "p95_ms": 274.88,
+      "p99_ms": 480.82,
+      "errors_percent": 11.17,
+      "api_pods": 6,
+      "hpa_cpu_percent": 128,
+      "cpu_millicores": {
+        "kafka": 285,
+        "leaderboard-api": 3866,
+        "pg-writer": 154,
+        "postgres": 414,
+        "redis": 162,
+        "redis-updater": 159
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "start": 405,
+      "requests_per_second": 981.3,
+      "p50_ms": 75.43,
+      "p95_ms": 360.41,
+      "p99_ms": 712.77,
+      "errors_percent": 15.61,
+      "api_pods": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 291,
+        "leaderboard-api": 3943,
+        "pg-writer": 149,
+        "postgres": 417,
+        "redis": 150,
+        "redis-updater": 191
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 420,
+      "requests_per_second": 830.3,
+      "p50_ms": 91.54,
+      "p95_ms": 336.0,
+      "p99_ms": 629.01,
+      "errors_percent": 20.65,
+      "api_pods": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 300,
+        "leaderboard-api": 3717,
+        "pg-writer": 172,
+        "postgres": 404,
+        "redis": 138,
+        "redis-updater": 178
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 435,
+      "requests_per_second": 601.0,
+      "p50_ms": 130.26,
+      "p95_ms": 509.83,
+      "p99_ms": 850.49,
+      "errors_percent": 29.86,
+      "api_pods": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 286,
+        "leaderboard-api": 3760,
+        "pg-writer": 172,
+        "postgres": 458,
+        "redis": 159,
+        "redis-updater": 155
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 450,
+      "requests_per_second": 642.0,
+      "p50_ms": 136.31,
+      "p95_ms": 479.44,
+      "p99_ms": 727.36,
+      "errors_percent": 36.1,
+      "api_pods": 6,
+      "hpa_cpu_percent": 125,
+      "cpu_millicores": {
+        "kafka": 281,
+        "leaderboard-api": 3700,
+        "pg-writer": 163,
+        "postgres": 458,
+        "redis": 147,
+        "redis-updater": 155
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 465,
+      "requests_per_second": 626.3,
+      "p50_ms": 3.69,
+      "p95_ms": 217.55,
+      "p99_ms": 465.0,
+      "errors_percent": 5.31,
+      "api_pods": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 249,
+        "leaderboard-api": 3597,
+        "pg-writer": 111,
+        "postgres": 686,
+        "redis": 154,
+        "redis-updater": 165
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 480,
+      "requests_per_second": 300.9,
+      "p50_ms": 1.26,
+      "p95_ms": 5.14,
+      "p99_ms": 20.79,
+      "errors_percent": 0.0,
+      "api_pods": 6,
+      "hpa_cpu_percent": 119,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 3355,
+        "pg-writer": 147,
+        "postgres": 770,
+        "redis": 95,
+        "redis-updater": 177
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 495,
+      "requests_per_second": 299.9,
+      "p50_ms": 1.28,
+      "p95_ms": 5.04,
+      "p99_ms": 28.73,
+      "errors_percent": 0.02,
+      "api_pods": 6,
+      "hpa_cpu_percent": 43,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 1316,
+        "pg-writer": 73,
+        "postgres": 188,
+        "redis": 95,
+        "redis-updater": 138
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 510,
+      "requests_per_second": 300.1,
+      "p50_ms": 1.37,
+      "p95_ms": 10.79,
+      "p99_ms": 82.82,
+      "errors_percent": 2.29,
+      "api_pods": 6,
+      "hpa_cpu_percent": 43,
+      "cpu_millicores": {
+        "kafka": 107,
+        "leaderboard-api": 462,
+        "pg-writer": 77,
+        "postgres": 66,
+        "redis": 42,
+        "redis-updater": 68
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 525,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.28,
+      "p95_ms": 5.0,
+      "p99_ms": 16.11,
+      "errors_percent": 0.0,
+      "api_pods": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 467,
+        "pg-writer": 75,
+        "postgres": 76,
+        "redis": 40,
+        "redis-updater": 81
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 540,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.36,
+      "p95_ms": 6.3,
+      "p99_ms": 24.62,
+      "errors_percent": 0.0,
+      "api_pods": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 241,
+        "leaderboard-api": 520,
+        "pg-writer": 79,
+        "postgres": 65,
+        "redis": 40,
+        "redis-updater": 78
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 555,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.34,
+      "p95_ms": 5.95,
+      "p99_ms": 25.82,
+      "errors_percent": 0.02,
+      "api_pods": 6,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 95,
+        "leaderboard-api": 385,
+        "pg-writer": 65,
+        "postgres": 65,
+        "redis": 42,
+        "redis-updater": 85
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 570,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.24,
+      "p95_ms": 5.84,
+      "p99_ms": 39.07,
+      "errors_percent": 0.0,
+      "api_pods": 5,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 113,
+        "leaderboard-api": 456,
+        "pg-writer": 78,
+        "postgres": 103,
+        "redis": 47,
+        "redis-updater": 88
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 585,
+      "requests_per_second": 300.0,
+      "p50_ms": 1.28,
+      "p95_ms": 6.17,
+      "p99_ms": 21.77,
+      "errors_percent": 0.0,
+      "api_pods": 5,
+      "hpa_cpu_percent": 18,
+      "cpu_millicores": {
+        "kafka": 90,
+        "leaderboard-api": 324,
+        "pg-writer": 67,
+        "postgres": 68,
+        "redis": 35,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "start": 600,
+      "requests_per_second": 16.3,
+      "p50_ms": 1.17,
+      "p95_ms": 5.69,
+      "p99_ms": 11.51,
+      "errors_percent": 0.0,
+      "api_pods": 5,
+      "hpa_cpu_percent": 18,
+      "cpu_millicores": {
+        "kafka": 90,
+        "leaderboard-api": 324,
+        "pg-writer": 67,
+        "postgres": 68,
+        "redis": 35,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    }
+  ],
+  "cluster_samples": [
+    {
+      "seconds": 0.5,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 2,
+      "cpu_millicores": {
+        "kafka": 41,
+        "leaderboard-api": 21,
+        "pg-writer": 10,
+        "postgres": 33,
+        "redis": 22,
+        "redis-updater": 10
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "seconds": 7.9,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 2,
+      "cpu_millicores": {
+        "kafka": 41,
+        "leaderboard-api": 21,
+        "pg-writer": 10,
+        "postgres": 33,
+        "redis": 22,
+        "redis-updater": 10
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 14.0,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 2,
+      "cpu_millicores": {
+        "kafka": 354,
+        "leaderboard-api": 177,
+        "pg-writer": 13,
+        "postgres": 33,
+        "redis": 67,
+        "redis-updater": 15
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 20.2,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 2,
+      "cpu_millicores": {
+        "kafka": 354,
+        "leaderboard-api": 177,
+        "pg-writer": 13,
+        "postgres": 33,
+        "redis": 67,
+        "redis-updater": 15
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 26.4,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 156,
+        "leaderboard-api": 453,
+        "pg-writer": 240,
+        "postgres": 121,
+        "redis": 51,
+        "redis-updater": 223
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 32.1,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 156,
+        "leaderboard-api": 453,
+        "pg-writer": 240,
+        "postgres": 121,
+        "redis": 51,
+        "redis-updater": 223
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 37.8,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 45,
+      "cpu_millicores": {
+        "kafka": 156,
+        "leaderboard-api": 453,
+        "pg-writer": 240,
+        "postgres": 121,
+        "redis": 51,
+        "redis-updater": 223
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 43.5,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 45,
+      "cpu_millicores": {
+        "kafka": 83,
+        "leaderboard-api": 359,
+        "pg-writer": 79,
+        "postgres": 52,
+        "redis": 36,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 49.2,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 45,
+      "cpu_millicores": {
+        "kafka": 83,
+        "leaderboard-api": 359,
+        "pg-writer": 79,
+        "postgres": 52,
+        "redis": 36,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 54.8,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 83,
+        "leaderboard-api": 359,
+        "pg-writer": 79,
+        "postgres": 52,
+        "redis": 36,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 60.5,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 98,
+        "leaderboard-api": 356,
+        "pg-writer": 72,
+        "postgres": 83,
+        "redis": 35,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 66.3,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 98,
+        "leaderboard-api": 356,
+        "pg-writer": 72,
+        "postgres": 83,
+        "redis": 35,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 71.9,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 86,
+        "leaderboard-api": 331,
+        "pg-writer": 63,
+        "postgres": 52,
+        "redis": 37,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 77.5,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 35,
+      "cpu_millicores": {
+        "kafka": 86,
+        "leaderboard-api": 331,
+        "pg-writer": 63,
+        "postgres": 52,
+        "redis": 37,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 83.1,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 86,
+        "leaderboard-api": 331,
+        "pg-writer": 63,
+        "postgres": 52,
+        "redis": 37,
+        "redis-updater": 73
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 88.9,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 349,
+        "pg-writer": 68,
+        "postgres": 53,
+        "redis": 37,
+        "redis-updater": 79
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 106.9,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 33,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 618,
+        "pg-writer": 113,
+        "postgres": 72,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 116.4,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 61,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 1005,
+        "pg-writer": 113,
+        "postgres": 304,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 2.0
+      }
+    },
+    {
+      "seconds": 123.1,
+      "api_pods": 2,
+      "hpa_desired": 2,
+      "hpa_cpu_percent": 61,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 1005,
+        "pg-writer": 113,
+        "postgres": 304,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 129.4,
+      "api_pods": 2,
+      "hpa_desired": 3,
+      "hpa_cpu_percent": 100,
+      "cpu_millicores": {
+        "kafka": 287,
+        "leaderboard-api": 1005,
+        "pg-writer": 113,
+        "postgres": 304,
+        "redis": 93,
+        "redis-updater": 129
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 136.4,
+      "api_pods": 2,
+      "hpa_desired": 3,
+      "hpa_cpu_percent": 100,
+      "cpu_millicores": {
+        "kafka": 342,
+        "leaderboard-api": 1361,
+        "pg-writer": 193,
+        "postgres": 161,
+        "redis": 109,
+        "redis-updater": 233
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "seconds": 143.9,
+      "api_pods": 2,
+      "hpa_desired": 3,
+      "hpa_cpu_percent": 100,
+      "cpu_millicores": {
+        "kafka": 342,
+        "leaderboard-api": 1361,
+        "pg-writer": 193,
+        "postgres": 161,
+        "redis": 109,
+        "redis-updater": 233
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 4.0
+      }
+    },
+    {
+      "seconds": 151.2,
+      "api_pods": 3,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 136,
+      "cpu_millicores": {
+        "kafka": 295,
+        "leaderboard-api": 1833,
+        "pg-writer": 243,
+        "postgres": 227,
+        "redis": 105,
+        "redis-updater": 278
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 158.6,
+      "api_pods": 3,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 136,
+      "cpu_millicores": {
+        "kafka": 295,
+        "leaderboard-api": 1833,
+        "pg-writer": 243,
+        "postgres": 227,
+        "redis": 105,
+        "redis-updater": 278
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 165.9,
+      "api_pods": 4,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 317,
+        "leaderboard-api": 2235,
+        "pg-writer": 255,
+        "postgres": 368,
+        "redis": 127,
+        "redis-updater": 285
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 173.5,
+      "api_pods": 4,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 317,
+        "leaderboard-api": 2235,
+        "pg-writer": 255,
+        "postgres": 368,
+        "redis": 127,
+        "redis-updater": 285
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 180.7,
+      "api_pods": 4,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 161,
+      "cpu_millicores": {
+        "kafka": 318,
+        "leaderboard-api": 2313,
+        "pg-writer": 282,
+        "postgres": 267,
+        "redis": 121,
+        "redis-updater": 333
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 15.0
+      }
+    },
+    {
+      "seconds": 187.6,
+      "api_pods": 4,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 161,
+      "cpu_millicores": {
+        "kafka": 318,
+        "leaderboard-api": 2313,
+        "pg-writer": 282,
+        "postgres": 267,
+        "redis": 121,
+        "redis-updater": 333
+      },
+      "consumer_lag": {
+        "redis-updater": 7.0,
+        "pg-writer": 28.0
+      }
+    },
+    {
+      "seconds": 194.7,
+      "api_pods": 5,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 135,
+      "cpu_millicores": {
+        "kafka": 348,
+        "leaderboard-api": 3006,
+        "pg-writer": 273,
+        "postgres": 267,
+        "redis": 126,
+        "redis-updater": 277
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 201.8,
+      "api_pods": 5,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 135,
+      "cpu_millicores": {
+        "kafka": 348,
+        "leaderboard-api": 3006,
+        "pg-writer": 273,
+        "postgres": 267,
+        "redis": 126,
+        "redis-updater": 277
+      },
+      "consumer_lag": {
+        "redis-updater": 5.0,
+        "pg-writer": 6.0
+      }
+    },
+    {
+      "seconds": 208.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 439,
+        "leaderboard-api": 4062,
+        "pg-writer": 234,
+        "postgres": 305,
+        "redis": 140,
+        "redis-updater": 259
+      },
+      "consumer_lag": {
+        "redis-updater": 3.0,
+        "pg-writer": 2.0
+      }
+    },
+    {
+      "seconds": 215.4,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 150,
+      "cpu_millicores": {
+        "kafka": 439,
+        "leaderboard-api": 4062,
+        "pg-writer": 234,
+        "postgres": 305,
+        "redis": 140,
+        "redis-updater": 259
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 223.7,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 143,
+      "cpu_millicores": {
+        "kafka": 319,
+        "leaderboard-api": 4013,
+        "pg-writer": 182,
+        "postgres": 350,
+        "redis": 133,
+        "redis-updater": 220
+      },
+      "consumer_lag": {
+        "redis-updater": 19.0,
+        "pg-writer": 11.0
+      }
+    },
+    {
+      "seconds": 231.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 143,
+      "cpu_millicores": {
+        "kafka": 319,
+        "leaderboard-api": 4013,
+        "pg-writer": 182,
+        "postgres": 350,
+        "redis": 133,
+        "redis-updater": 220
+      },
+      "consumer_lag": {
+        "redis-updater": 47.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 238.8,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 133,
+      "cpu_millicores": {
+        "kafka": 238,
+        "leaderboard-api": 3981,
+        "pg-writer": 143,
+        "postgres": 547,
+        "redis": 136,
+        "redis-updater": 184
+      },
+      "consumer_lag": {
+        "redis-updater": 13.0,
+        "pg-writer": 9.0
+      }
+    },
+    {
+      "seconds": 246.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 133,
+      "cpu_millicores": {
+        "kafka": 238,
+        "leaderboard-api": 3981,
+        "pg-writer": 143,
+        "postgres": 547,
+        "redis": 136,
+        "redis-updater": 184
+      },
+      "consumer_lag": {
+        "redis-updater": 3.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 255.9,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 132,
+      "cpu_millicores": {
+        "kafka": 355,
+        "leaderboard-api": 3994,
+        "pg-writer": 168,
+        "postgres": 341,
+        "redis": 134,
+        "redis-updater": 214
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "seconds": 265.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 132,
+      "cpu_millicores": {
+        "kafka": 355,
+        "leaderboard-api": 3994,
+        "pg-writer": 168,
+        "postgres": 341,
+        "redis": 134,
+        "redis-updater": 214
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 273.6,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 302,
+        "leaderboard-api": 3949,
+        "pg-writer": 168,
+        "postgres": 288,
+        "redis": 146,
+        "redis-updater": 201
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 282.0,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 247,
+        "leaderboard-api": 4065,
+        "pg-writer": 189,
+        "postgres": 601,
+        "redis": 137,
+        "redis-updater": 170
+      },
+      "consumer_lag": {
+        "redis-updater": 13.0,
+        "pg-writer": 7.0
+      }
+    },
+    {
+      "seconds": 290.6,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 135,
+      "cpu_millicores": {
+        "kafka": 247,
+        "leaderboard-api": 4065,
+        "pg-writer": 189,
+        "postgres": 601,
+        "redis": 137,
+        "redis-updater": 170
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 17.0
+      }
+    },
+    {
+      "seconds": 299.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 245,
+        "leaderboard-api": 3940,
+        "pg-writer": 132,
+        "postgres": 661,
+        "redis": 137,
+        "redis-updater": 176
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 307.9,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 245,
+        "leaderboard-api": 3940,
+        "pg-writer": 132,
+        "postgres": 661,
+        "redis": 137,
+        "redis-updater": 176
+      },
+      "consumer_lag": {
+        "redis-updater": 15.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "seconds": 317.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 298,
+        "leaderboard-api": 3931,
+        "pg-writer": 165,
+        "postgres": 451,
+        "redis": 164,
+        "redis-updater": 156
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 325.7,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 286,
+        "leaderboard-api": 3920,
+        "pg-writer": 146,
+        "postgres": 500,
+        "redis": 157,
+        "redis-updater": 205
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 3.0
+      }
+    },
+    {
+      "seconds": 336.9,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 130,
+      "cpu_millicores": {
+        "kafka": 286,
+        "leaderboard-api": 3920,
+        "pg-writer": 146,
+        "postgres": 500,
+        "redis": 157,
+        "redis-updater": 205
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 8.0
+      }
+    },
+    {
+      "seconds": 347.1,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 125,
+      "cpu_millicores": {
+        "kafka": 256,
+        "leaderboard-api": 3754,
+        "pg-writer": 148,
+        "postgres": 456,
+        "redis": 144,
+        "redis-updater": 175
+      },
+      "consumer_lag": {
+        "redis-updater": 10.0,
+        "pg-writer": 23.0
+      }
+    },
+    {
+      "seconds": 358.0,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 125,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3872,
+        "pg-writer": 109,
+        "postgres": 803,
+        "redis": 144,
+        "redis-updater": 163
+      },
+      "consumer_lag": {
+        "redis-updater": 3.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 367.6,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 129,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3872,
+        "pg-writer": 109,
+        "postgres": 803,
+        "redis": 144,
+        "redis-updater": 163
+      },
+      "consumer_lag": {
+        "redis-updater": 11.0,
+        "pg-writer": 8.0
+      }
+    },
+    {
+      "seconds": 375.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3953,
+        "pg-writer": 132,
+        "postgres": 456,
+        "redis": 146,
+        "redis-updater": 158
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 33.0
+      }
+    },
+    {
+      "seconds": 385.4,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 264,
+        "leaderboard-api": 3953,
+        "pg-writer": 132,
+        "postgres": 456,
+        "redis": 146,
+        "redis-updater": 158
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 395.0,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 128,
+      "cpu_millicores": {
+        "kafka": 288,
+        "leaderboard-api": 3860,
+        "pg-writer": 168,
+        "postgres": 456,
+        "redis": 146,
+        "redis-updater": 178
+      },
+      "consumer_lag": {
+        "redis-updater": 1.0,
+        "pg-writer": 21.0
+      }
+    },
+    {
+      "seconds": 404.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 128,
+      "cpu_millicores": {
+        "kafka": 285,
+        "leaderboard-api": 3866,
+        "pg-writer": 154,
+        "postgres": 414,
+        "redis": 162,
+        "redis-updater": 159
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 414.0,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 128,
+      "cpu_millicores": {
+        "kafka": 285,
+        "leaderboard-api": 3866,
+        "pg-writer": 154,
+        "postgres": 414,
+        "redis": 162,
+        "redis-updater": 159
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 424.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 291,
+        "leaderboard-api": 3943,
+        "pg-writer": 149,
+        "postgres": 417,
+        "redis": 150,
+        "redis-updater": 191
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 433.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 131,
+      "cpu_millicores": {
+        "kafka": 300,
+        "leaderboard-api": 3717,
+        "pg-writer": 172,
+        "postgres": 404,
+        "redis": 138,
+        "redis-updater": 178
+      },
+      "consumer_lag": {
+        "redis-updater": 2.0,
+        "pg-writer": 1.0
+      }
+    },
+    {
+      "seconds": 441.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 300,
+        "leaderboard-api": 3717,
+        "pg-writer": 172,
+        "postgres": 404,
+        "redis": 138,
+        "redis-updater": 178
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 452.5,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 286,
+        "leaderboard-api": 3760,
+        "pg-writer": 172,
+        "postgres": 458,
+        "redis": 159,
+        "redis-updater": 155
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 464.7,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 125,
+      "cpu_millicores": {
+        "kafka": 281,
+        "leaderboard-api": 3700,
+        "pg-writer": 163,
+        "postgres": 458,
+        "redis": 147,
+        "redis-updater": 155
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 474.6,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 281,
+        "leaderboard-api": 3700,
+        "pg-writer": 163,
+        "postgres": 458,
+        "redis": 147,
+        "redis-updater": 155
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 483.4,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 123,
+      "cpu_millicores": {
+        "kafka": 249,
+        "leaderboard-api": 3597,
+        "pg-writer": 111,
+        "postgres": 686,
+        "redis": 154,
+        "redis-updater": 165
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 489.8,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 119,
+      "cpu_millicores": {
+        "kafka": 249,
+        "leaderboard-api": 3597,
+        "pg-writer": 111,
+        "postgres": 686,
+        "redis": 154,
+        "redis-updater": 165
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 496.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 119,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 3355,
+        "pg-writer": 147,
+        "postgres": 770,
+        "redis": 95,
+        "redis-updater": 177
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 501.8,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 119,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 3355,
+        "pg-writer": 147,
+        "postgres": 770,
+        "redis": 95,
+        "redis-updater": 177
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 507.4,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 111,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 1316,
+        "pg-writer": 73,
+        "postgres": 188,
+        "redis": 95,
+        "redis-updater": 138
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 513.3,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 111,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 1316,
+        "pg-writer": 73,
+        "postgres": 188,
+        "redis": 95,
+        "redis-updater": 138
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 518.9,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 43,
+      "cpu_millicores": {
+        "kafka": 262,
+        "leaderboard-api": 1316,
+        "pg-writer": 73,
+        "postgres": 188,
+        "redis": 95,
+        "redis-updater": 138
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 524.6,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 43,
+      "cpu_millicores": {
+        "kafka": 107,
+        "leaderboard-api": 462,
+        "pg-writer": 77,
+        "postgres": 66,
+        "redis": 42,
+        "redis-updater": 68
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 530.2,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 43,
+      "cpu_millicores": {
+        "kafka": 107,
+        "leaderboard-api": 462,
+        "pg-writer": 77,
+        "postgres": 66,
+        "redis": 42,
+        "redis-updater": 68
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 536.1,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 467,
+        "pg-writer": 75,
+        "postgres": 76,
+        "redis": 40,
+        "redis-updater": 81
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 542.1,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 467,
+        "pg-writer": 75,
+        "postgres": 76,
+        "redis": 40,
+        "redis-updater": 81
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 547.9,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 97,
+        "leaderboard-api": 467,
+        "pg-writer": 75,
+        "postgres": 76,
+        "redis": 40,
+        "redis-updater": 81
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 553.7,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 241,
+        "leaderboard-api": 520,
+        "pg-writer": 79,
+        "postgres": 65,
+        "redis": 40,
+        "redis-updater": 78
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 559.3,
+      "api_pods": 6,
+      "hpa_desired": 6,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 241,
+        "leaderboard-api": 520,
+        "pg-writer": 79,
+        "postgres": 65,
+        "redis": 40,
+        "redis-updater": 78
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 564.9,
+      "api_pods": 6,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 241,
+        "leaderboard-api": 520,
+        "pg-writer": 79,
+        "postgres": 65,
+        "redis": 40,
+        "redis-updater": 78
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 570.6,
+      "api_pods": 6,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 95,
+        "leaderboard-api": 385,
+        "pg-writer": 65,
+        "postgres": 65,
+        "redis": 42,
+        "redis-updater": 85
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 576.6,
+      "api_pods": 6,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 17,
+      "cpu_millicores": {
+        "kafka": 95,
+        "leaderboard-api": 385,
+        "pg-writer": 65,
+        "postgres": 65,
+        "redis": 42,
+        "redis-updater": 85
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 582.3,
+      "api_pods": 5,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 113,
+        "leaderboard-api": 456,
+        "pg-writer": 78,
+        "postgres": 103,
+        "redis": 47,
+        "redis-updater": 88
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 588.0,
+      "api_pods": 5,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 113,
+        "leaderboard-api": 456,
+        "pg-writer": 78,
+        "postgres": 103,
+        "redis": 47,
+        "redis-updater": 88
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 593.8,
+      "api_pods": 5,
+      "hpa_desired": 5,
+      "hpa_cpu_percent": 15,
+      "cpu_millicores": {
+        "kafka": 113,
+        "leaderboard-api": 456,
+        "pg-writer": 78,
+        "postgres": 103,
+        "redis": 47,
+        "redis-updater": 88
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 599.7,
+      "api_pods": 5,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 18,
+      "cpu_millicores": {
+        "kafka": 90,
+        "leaderboard-api": 431,
+        "pg-writer": 67,
+        "postgres": 68,
+        "redis": 35,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    },
+    {
+      "seconds": 605.7,
+      "api_pods": 5,
+      "hpa_desired": 4,
+      "hpa_cpu_percent": 18,
+      "cpu_millicores": {
+        "kafka": 90,
+        "leaderboard-api": 324,
+        "pg-writer": 67,
+        "postgres": 68,
+        "redis": 35,
+        "redis-updater": 75
+      },
+      "consumer_lag": {
+        "redis-updater": 0.0,
+        "pg-writer": 0.0
+      }
+    }
+  ]
+}

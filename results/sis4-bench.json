@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-04T08:56:33+00:00",
+  "concurrency": 16,
+  "readers": 64,
+  "repeats": "3 per variant; medians, p99 range over the repeats",
+  "results": [
+    {
+      "step": "1. Write path",
+      "variant": "SIS #3: Redis + PostgreSQL in the request",
+      "p50_ms": 5.61,
+      "p95_ms": 11.72,
+      "p99_ms": 14.68,
+      "p99_min_ms": 12.483,
+      "p99_max_ms": 22.227,
+      "rate": 2342.3,
+      "failed": 0,
+      "note": ""
+    },
+    {
+      "step": "1. Write path",
+      "variant": "SIS #4: claim + Kafka acks=all",
+      "p50_ms": 3.28,
+      "p95_ms": 10.83,
+      "p99_ms": 16.92,
+      "p99_min_ms": 6.324,
+      "p99_max_ms": 30.45,
+      "rate": 2885.0,
+      "failed": 0,
+      "note": ""
+    },
+    {
+      "step": "2. PostgreSQL writer",
+      "variant": "one statement per match, 16 concurrent",
+      "p50_ms": 2.59,
+      "p95_ms": 4.64,
+      "p99_ms": 8.76,
+      "p99_min_ms": 6.158,
+      "p99_max_ms": 9.468,
+      "rate": 5316.2,
+      "failed": 0,
+      "note": "718 B of WAL per match; latency = one match"
+    },
+    {
+      "step": "2. PostgreSQL writer",
+      "variant": "one statement per batch of 500, one consumer",
+      "p50_ms": 30.21,
+      "p95_ms": 47.78,
+      "p99_ms": 88.65,
+      "p99_min_ms": 63.55,
+      "p99_max_ms": 95.032,
+      "rate": 14455.6,
+      "failed": 0,
+      "note": "681 B of WAL per match; latency = one batch of 500"
+    },
+    {
+      "step": "3. GetTop",
+      "variant": "no cache",
+      "p50_ms": 53.91,
+      "p95_ms": 64.88,
+      "p99_ms": 90.32,
+      "p99_min_ms": 81.988,
+      "p99_max_ms": 106.1,
+      "rate": 1157.6,
+      "failed": 122,
+      "note": "778.0 name queries/s"
+    },
+    {
+      "step": "3. GetTop",
+      "variant": "Top-100 cache 1 s + names cache 60 s",
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "p99_ms": 0.0,
+      "p99_min_ms": 0.003,
+      "p99_max_ms": 0.003,
+      "rate": 396342.5,
+      "failed": 0,
+      "note": "0.0 name queries/s; hit ratio 1.00000, 30 loads in 30 s"
+    },
+    {
+      "step": "4. PostgreSQL hangs",
+      "variant": "GetTop, no breaker, no bulkhead",
+      "p50_ms": 83.39,
+      "p95_ms": 97.03,
+      "p99_ms": 107.98,
+      "p99_min_ms": 106.112,
+      "p99_max_ms": 115.776,
+      "rate": 744.9,
+      "failed": 0,
+      "note": "10883 of 11266 answered in the budget"
+    },
+    {
+      "step": "4. PostgreSQL hangs",
+      "variant": "GetMatchHistory, no breaker, no bulkhead",
+      "p50_ms": 81.17,
+      "p95_ms": 86.53,
+      "p99_ms": 92.75,
+      "p99_min_ms": 89.594,
+      "p99_max_ms": 95.731,
+      "rate": 771.7,
+      "failed": 0,
+      "note": "0 of 11732 answered in the budget"
+    },
+    {
+      "step": "4. PostgreSQL hangs",
+      "variant": "GetTop, circuit breaker + bulkhead",
+      "p50_ms": 29.8,
+      "p95_ms": 120.12,
+      "p99_ms": 145.93,
+      "p99_min_ms": 145.082,
+      "p99_max_ms": 151.302,
+      "rate": 1674.8,
+      "failed": 0,
+      "note": "23640 of 25556 answered in the budget"
+    },
+    {
+      "step": "4. PostgreSQL hangs",
+      "variant": "GetMatchHistory, circuit breaker + bulkhead",
+      "p50_ms": 0.01,
+      "p95_ms": 0.01,
+      "p99_ms": 0.01,
+      "p99_min_ms": 0.007,
+      "p99_max_ms": 0.013,
+      "rate": 157903.2,
+      "failed": 0,
+      "note": "0 of 2419998 answered in the budget"
+    },
+    {
+      "step": "5. Writer outage",
+      "variant": "SubmitScore while the PostgreSQL writer is stopped",
+      "p50_ms": 1.91,
+      "p95_ms": 3.13,
+      "p99_ms": 5.87,
+      "p99_min_ms": 5.872,
+      "p99_max_ms": 5.872,
+      "rate": 6580.5,
+      "failed": 0,
+      "note": ""
+    }
+  ],
+  "writer_outage": {
+    "backlog_events": 20000,
+    "catch_up_seconds": 2.69,
+    "catch_up_events_per_second": 7434.3
+  }
+}
